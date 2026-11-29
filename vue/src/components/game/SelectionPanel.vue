@@ -70,6 +70,12 @@
           :title="row.name"
         >{{ row.amount }}</strong>
       </div>
+      <MarketPanel
+        v-if="isMarket"
+        class="selection-panel__actions"
+        :market="entity"
+        :actions="actions"
+      />
 
       <div v-if="entityIsUnit" class="selection-panel__actions">
         <span>{{ orderStatus }} · Команд: {{ orders.length }}</span>
@@ -111,6 +117,7 @@ import { ORDER_TYPES } from '@/game/events'
 import { areAllied } from '@/game/groups'
 import { costLabel, RESOURCES, stockRows } from '@/game/resources'
 import { PHASES } from '@/store/game'
+import MarketPanel from './MarketPanel.vue'
 
 const SPAWN_COUNTS = [1, 5, 10]
 
@@ -171,11 +178,12 @@ const spawnOptions = computed(() => {
 
 // выбрано недостроенное здание
 const constructing = computed(() => !!entity.value && !entityIsUnit.value && !isBuilt(entity.value))
-// достроенное здание: только у него работает склад
+// достроенное здание: только у него работают склад и рынок
 const readyBuilding = computed(() => {
   if (!entity.value || entityIsUnit.value || entityIsResource.value) return false
   return !constructing.value
 })
+const isMarket = computed(() => readyBuilding.value && !!type.value.market)
 const storedStock = computed(() => {
   if (!readyBuilding.value || !type.value.stores) return []
   return stockRows(group.value?.resources).map((row) => ({

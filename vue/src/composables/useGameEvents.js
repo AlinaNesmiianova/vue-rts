@@ -18,4 +18,5 @@ export const useGameEvents = (store = useStore()) => ({
   placeBuilding: (options) => store.dispatch('game/placeBuilding', options),
   cancelPlacement: () => store.dispatch('game/cancelPlacement'),
   spawn: (options) => store.dispatch('game/spawnUnits', options),
+  trade: (options) => store.dispatch('game/trade', options),
 })

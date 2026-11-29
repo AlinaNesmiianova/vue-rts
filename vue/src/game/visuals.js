@@ -184,6 +184,31 @@ const LOOKS = {
       }
     },
   },
+  // рынок: дощатый помост и два прилавка под шатрами цвета клана
+  market: {
+    material: 'wood',
+    top: 1.9,
+    draw: (b) => {
+      const left = {
+        minX: b.minX + 0.3, maxX: b.minX + 1.3,
+        minY: b.minY + 0.3, maxY: b.maxY - 0.3,
+      }
+      const right = {
+        minX: b.maxX - 1.3, maxX: b.maxX - 0.3,
+        minY: b.minY + 0.3, maxY: b.maxY - 0.3,
+      }
+      return {
+        faces: [
+          ...walls(b, 0.2), lid(b, 0.2, 'deck'),
+          ...[left, right].flatMap((stall) => [
+            ...walls(stall, 0.9, 0.2),
+            ...spire(stall, 0.9, 0.6),
+          ]),
+        ],
+        flag: flagAt(centerOf(b), 1.2),
+      }
+    },
+  },
   // логово: земляной холм в два уступа с черным лазом
   barracks: {
     material: 'earth',

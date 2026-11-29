@@ -10,6 +10,7 @@ import {
 } from '../game/entities.js'
 import { addOrders, ORDER_TYPES } from '../game/events.js'
 import { advanceFrame } from '../game/frame.js'
+import { exchange } from '../game/market.js'
 import { acceptsAlliance, cancelAlliedAttacks, councilMembers, findLeader } from '../game/diplomacy.js'
 import { areAllied, createGroup, isRival, RELATIONS, setRelation } from '../game/groups.js'
 import { canAfford, createStock, spendResources } from '../game/resources.js'
@@ -58,6 +59,7 @@ export const MUTATIONS = {
   SET_BUILD_GROUP: 'SET_BUILD_GROUP',
   ADD_GROUP: 'ADD_GROUP',
   SPEND_RESOURCES: 'SPEND_RESOURCES',
+  SET_STOCK: 'SET_STOCK',
   SET_DIPLOMACY: 'SET_DIPLOMACY',
   SET_DIPLOMACY_NOTICE: 'SET_DIPLOMACY_NOTICE',
 }
@@ -226,6 +228,12 @@ export default {
     [MUTATIONS.SPEND_RESOURCES]: (state, { groupId, cost, count = 1 }) => {
       const group = state.groups.find((item) => item.id === groupId)
       if (group) group.resources = spendResources(group.resources, cost, count)
+    },
+    [MUTATIONS.SET_STOCK]: (state, { groupId, stock }) => {
+      state.groups = state.groups.map((group) => {
+        if (group.id !== groupId) return group
+        return { ...group, resources: stock }
+      })
     },
     [MUTATIONS.SET_DIPLOMACY]: (state, { relations, council, events, nextEventId, unitIds }) => {
       Object.assign(state, { relations, council, events, nextEventId, diplomacyNotice: '' })
@@ -451,6 +459,16 @@ export default {
       commit(MUTATIONS.SET_PLACEMENT, null)
     },
     // строим для выбранной группы; keep - не выходить из стройки (shift)
+    // обмен на рынке: платит клан, которому рынок принадлежит; рынок должен быть достроен
+    trade: ({ commit, state }, { marketId, give, get, amount }) => {
+      if (state.phase === PHASES.FINISHED) return
+      const market = state.entities.find((entity) => entity.id === marketId)
+      const isMarket = market && isBuilding(market) && BUILDING_TYPES[market.type].market
+      if (!isMarket || !isBuilt(market)) return
+      const group = state.groups.find((item) => item.id === market.groupId)
+      const stock = group && exchange(group.resources, give, get, amount)
+      if (stock) commit(MUTATIONS.SET_STOCK, { groupId: group.id, stock })
+    },
     placeBuilding: ({ commit, state, getters }, { keep = false } = {}) => {
       if (state.phase === PHASES.FINISHED || !getters.isPlacementValid) return
 
