@@ -10,7 +10,8 @@ import {
 } from '../game/entities.js'
 import { addOrders, ORDER_TYPES } from '../game/events.js'
 import { advanceFrame } from '../game/frame.js'
-import { createGroup } from '../game/groups.js'
+import { acceptsAlliance, cancelAlliedAttacks, councilMembers, findLeader } from '../game/diplomacy.js'
+import { areAllied, createGroup, isRival, RELATIONS, setRelation } from '../game/groups.js'
 import { canAfford, createStock, spendResources } from '../game/resources.js'
 import { createBase, createBattle, DEFAULT_GROUP_COUNT, planAttacks } from '../game/scenarios.js'
 import { getGameResult, remainingGroups } from '../game/result.js'
@@ -57,6 +58,16 @@ export const MUTATIONS = {
   SET_BUILD_GROUP: 'SET_BUILD_GROUP',
   ADD_GROUP: 'ADD_GROUP',
   SPEND_RESOURCES: 'SPEND_RESOURCES',
+  SET_DIPLOMACY: 'SET_DIPLOMACY',
+  SET_DIPLOMACY_NOTICE: 'SET_DIPLOMACY_NOTICE',
+}
+
+const initialDiplomacy = () => ({ relations: [], council: null, diplomacyNotice: '' })
+
+const councilSide = (state, group) => {
+  const members = councilMembers(state.entities, group.id)
+  const leader = findLeader(members)
+  return { group, leader, members: members.filter((unit) => unit !== leader) }
 }
 
 // Если была уничтожена последняя сущность предпоследней группы, игра окончена.
@@ -87,6 +98,7 @@ export default {
   state: () => ({
     map,
     ...createBattle(map), // кланы, все объекты карты и подготовленные очереди
+    ...initialDiplomacy(),
     phase: PHASES.READY,
     winnerGroupId: null,
     elapsedSeconds: 0,
@@ -112,6 +124,7 @@ export default {
     isSelected: (state) => (id) => state.selectedIds.includes(id),
     getUnitEvents: (state) => (id) => state.events.filter((event) => event.unitId === id),
     getGroup: (state) => (id) => state.groups.find((group) => group.id === id),
+    getGroupLeader: (state) => (groupId) => findLeader(councilMembers(state.entities, groupId)),
     getRemainingGroups: (state) => remainingGroups(state.entities),
     getCameraMatrix: (state) => cameraMatrix(state.camera, state.viewport),
     toScreen: (state) => (point) => worldToScreen(state.camera, state.viewport, point),
@@ -164,6 +177,7 @@ export default {
     },
     [MUTATIONS.NEW_GAME]: (state, groupCount) => {
       Object.assign(state, createBattle(state.map, groupCount), {
+        ...initialDiplomacy(),
         phase: PHASES.READY,
         winnerGroupId: null,
         elapsedSeconds: 0,
@@ -178,7 +192,8 @@ export default {
     },
     [MUTATIONS.TICK]: (state, dt) => {
       if (state.phase !== PHASES.RUNNING || !Number.isFinite(dt) || dt <= 0) return
-      const next = advanceFrame(state.entities, state.events, dt, state.map)
+      if (state.council) return
+      const next = advanceFrame(state.entities, state.events, dt, state.map, state.relations)
       state.entities = next.entities
       state.events = next.events
       next.deliveries.forEach(({ groupId, type, amount }) => {
@@ -211,6 +226,14 @@ export default {
     [MUTATIONS.SPEND_RESOURCES]: (state, { groupId, cost, count = 1 }) => {
       const group = state.groups.find((item) => item.id === groupId)
       if (group) group.resources = spendResources(group.resources, cost, count)
+    },
+    [MUTATIONS.SET_DIPLOMACY]: (state, { relations, council, events, nextEventId, unitIds }) => {
+      Object.assign(state, { relations, council, events, nextEventId, diplomacyNotice: '' })
+      if (unitIds.length) resetUnits(state, unitIds)
+    },
+    [MUTATIONS.SET_DIPLOMACY_NOTICE]: (state, message) => {
+      state.council = null
+      state.diplomacyNotice = message
     },
   },
   actions: {
@@ -296,7 +319,7 @@ export default {
       if (state.phase === PHASES.FINISHED) return
       const enemy = state.entities.find((entity) => entity.id === targetId)
       // Единственная проверка враждебности — разные идентификаторы групп.
-      const unitIds = getters.getSelected.filter((unit) => canAttack(unit, enemy)).map((unit) => unit.id)
+      const unitIds = getters.getSelected.filter((unit) => canAttack(unit, enemy, state.relations)).map((unit) => unit.id)
       if (unitIds.length) commit(MUTATIONS.ADD_ORDERS, { unitIds, order: { type: ORDER_TYPES.ATTACK, targetId }, append })
     },
     selfDestruct: ({ commit, state }, id) => {
@@ -311,11 +334,64 @@ export default {
     // выбранные бойцы идут на все объекты клана groupId, ближайшие первыми; старые приказы заменяются
     attackGroup: ({ commit, state, getters }, groupId) => {
       if (state.phase === PHASES.FINISHED) return
-      const units = getters.getSelected.filter((unit) => isUnit(unit) && unit.groupId !== groupId)
+      const units = getters.getSelected.filter((unit) => isUnit(unit) &&
+        unit.groupId !== groupId && !areAllied(state.relations, unit.groupId, groupId))
       const targets = state.entities.filter((entity) => entity.groupId === groupId && entity.hp > 0)
       if (!units.length || !targets.length) return
-      const next = planAttacks(state.events, state.nextEventId, units, targets, false)
+      const next = planAttacks(state.events, state.nextEventId, units, targets, false, state.relations)
       commit(MUTATIONS.SET_ORDERS, { ...next, unitIds: units.map((unit) => unit.id) })
+    },
+    negotiate: ({ commit, state }, { from, to, type }) => {
+      if (state.phase === PHASES.FINISHED || state.council || from === to) return
+      if (!Object.values(RELATIONS).includes(type)) return
+
+      const proposer = state.groups.find((group) => group.id === from)
+      const recipient = state.groups.find((group) => group.id === to)
+      if (!proposer || !recipient || !remainingGroups(state.entities).includes(to)) return
+
+      const proposerSide = councilSide(state, proposer)
+      if (!proposerSide.leader) return
+
+      if (type === RELATIONS.ALLIANCE) {
+        if (areAllied(state.relations, from, to)) return
+
+        const recipientSide = councilSide(state, recipient)
+        if (!recipientSide.leader) return
+
+        if (!acceptsAlliance(state.entities, state.relations, from, to)) {
+          commit(MUTATIONS.SET_DIPLOMACY_NOTICE, `${recipient.name} отклонил союз: «Пока справимся своими силами».`)
+          return
+        }
+
+        const relations = setRelation(state.relations, from, to, type)
+        const council = {
+          sides: [proposerSide, recipientSide],
+          isAlliance: true,
+          message: `${proposer.name} и ${recipient.name} заключили союз. Рукопожатие крепче топора!`,
+        }
+        const orders = cancelAlliedAttacks(state.entities, state.events, relations)
+        commit(MUTATIONS.SET_DIPLOMACY, { ...orders, relations, council, nextEventId: state.nextEventId })
+        return
+      }
+
+      if (isRival(state.relations, from, to)) return
+
+      const relations = setRelation(state.relations, from, to, type)
+      const council = {
+        sides: [proposerSide],
+        isAlliance: false,
+        message: `${proposer.name} объявляет войну. Цель — ${recipient.name}. Союзу конец!`,
+      }
+      const targets = state.entities.filter((entity) => entity.groupId === to)
+      const troops = [proposerSide.leader, ...proposerSide.members].filter((unit) => !isGatherer(unit))
+      const orders = planAttacks(state.events, state.nextEventId, troops, targets, false, relations)
+      commit(MUTATIONS.SET_DIPLOMACY, { ...orders, relations, council, unitIds: troops.map((unit) => unit.id) })
+    },
+    closeCouncil: ({ commit, state }) => {
+      if (state.council) commit(MUTATIONS.SET_DIPLOMACY_NOTICE, state.council.message)
+    },
+    dismissDiplomacyNotice: ({ commit, state }) => {
+      if (!state.council) commit(MUTATIONS.SET_DIPLOMACY_NOTICE, '')
     },
     start: ({ commit, state }) => {
       if ([PHASES.READY, PHASES.PAUSED].includes(state.phase)) commit(MUTATIONS.SET_PHASE, PHASES.RUNNING)
@@ -345,7 +421,7 @@ export default {
       commit(MUTATIONS.ADD_GROUP, group)
       base.forEach((entity) => commit(MUTATIONS.ADD_ENTITY, entity))
       const joined = planAttacks(state.events, state.nextEventId, base.filter(isUnit), state.entities)
-      commit(MUTATIONS.SET_ORDERS, planAttacks(joined.events, joined.nextEventId, others, base))
+      commit(MUTATIONS.SET_ORDERS, planAttacks(joined.events, joined.nextEventId, others, base, true, state.relations))
       commit(MUTATIONS.SET_BUILD_GROUP, group.id)
       dispatch('centerCamera', base[0])
     },

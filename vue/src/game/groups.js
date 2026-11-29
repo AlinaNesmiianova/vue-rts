@@ -23,3 +23,22 @@ export const createGroups = (count) => Array.from({ length: count }, (_, index) 
 
 // у всех объектов клана один цвет: персонажей и здания отличает форма
 export const colorOf = (group) => group?.color ?? '#999999'
+
+export const RELATIONS = { ALLIANCE: 'alliance', RIVALRY: 'rivalry' }
+
+const connects = (relation, from, to) => relation.from === from && relation.to === to
+
+export const areAllied = (relations, from, to) => relations.some((relation) =>
+  relation.type === RELATIONS.ALLIANCE && (connects(relation, from, to) || connects(relation, to, from)))
+
+export const isRival = (relations, from, to) => relations.some((relation) =>
+  relation.type === RELATIONS.RIVALRY && connects(relation, from, to))
+
+export const setRelation = (relations, from, to, type) => {
+  const existing = relations.filter((relation) => {
+    if (connects(relation, from, to)) return false
+    if (connects(relation, to, from)) return type === RELATIONS.RIVALRY && relation.type === RELATIONS.RIVALRY
+    return true
+  })
+  return [...existing, { from, to, type }]
+}

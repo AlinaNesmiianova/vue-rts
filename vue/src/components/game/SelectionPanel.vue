@@ -108,6 +108,7 @@ import { computed } from 'vue'
 import { useStore } from 'vuex'
 import { isBuilt, isGatherer, isResource, isUnit, typeOf, UNIT_TYPES } from '@/game/entities'
 import { ORDER_TYPES } from '@/game/events'
+import { areAllied } from '@/game/groups'
 import { costLabel, RESOURCES, stockRows } from '@/game/resources'
 import { PHASES } from '@/store/game'
 
@@ -198,8 +199,9 @@ const attackOptions = computed(() => {
   if (!units.length || finished.value) return []
   const ownGroups = new Set(units.map((unit) => unit.groupId))
   const aliveGroups = new Set(store.state.game.entities.map((item) => item.groupId))
+  const relations = store.state.game.relations
   return store.state.game.groups
-    .filter((clan) => aliveGroups.has(clan.id) && !(ownGroups.size === 1 && ownGroups.has(clan.id)))
+    .filter((clan) => aliveGroups.has(clan.id) && [...ownGroups].some((id) => id !== clan.id && !areAllied(relations, id, clan.id)))
     .map((clan) => ({ id: clan.id, name: clan.name, style: { borderColor: clan.color, color: clan.color } }))
 })
 

@@ -199,7 +199,7 @@ const onRightClick = (e) => {
     return
   }
   const point = toLocal(e)
-  const { camera, viewport, entities } = store.state.game
+  const { camera, viewport, entities, relations } = store.state.game
   const target = entityAtPoint(entities, screenToWorld(camera, viewport, point))
   const selected = store.getters['game/getSelected']
   const { shiftKey: append } = e
@@ -208,7 +208,7 @@ const onRightClick = (e) => {
     props.actions.gather({ targetId: target.id, append })
     return
   }
-  if (target && selected.some((unit) => canAttack(unit, target))) {
+  if (target && selected.some((unit) => canAttack(unit, target, relations))) {
     props.actions.attack({ targetId: target.id, append })
     return
   }

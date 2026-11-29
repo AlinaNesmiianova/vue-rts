@@ -41,9 +41,11 @@
         >
           <i class="game-page__dot" :style="row.dotStyle"></i>
           <span>{{ row.name }}</span>
+          <span v-if="row.leader" class="game-page__leader">♛ {{ row.leader }}</span>
           <span class="game-page__count">{{ row.units }} бойц. · {{ row.buildings }} зд.</span>
         </div>
       </div>
+      <DiplomacyPanel :actions="actions" />
     </div>
 
     <div v-if="finished" class="game-page__result">
@@ -72,11 +74,12 @@
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useStore } from 'vuex'
 import BuildPanel from '@/components/game/BuildPanel.vue'
+import DiplomacyPanel from '@/components/game/DiplomacyPanel.vue'
 import GameField from '@/components/game/GameField.vue'
 import MiniMap from '@/components/game/MiniMap.vue'
 import SelectionPanel from '@/components/game/SelectionPanel.vue'
 import { PHASES } from '@/store/game'
-import { isBuilding, isUnit } from '@/game/entities'
+import { isBuilding, isUnit, typeOf } from '@/game/entities'
 import { useGameEvents } from '@/composables/useGameEvents'
 
 const PHASE_LABELS = {
@@ -102,12 +105,14 @@ const winnerDotStyle = computed(() => ({ background: winner.value?.color }))
 // строка группы: сколько осталось бойцов и зданий, выбыла ли группа
 const groupRows = computed(() => groups.value.map((group) => {
   const entities = store.state.game.entities.filter((entity) => entity.groupId === group.id)
+  const leader = store.getters['game/getGroupLeader'](group.id)
   return {
     id: group.id,
     name: group.name,
     dotStyle: { background: group.color },
     units: entities.filter(isUnit).length,
     buildings: entities.filter(isBuilding).length,
+    leader: leader ? typeOf(leader).name : '',
     classes: { 'game-page__group--eliminated': !entities.length },
   }
 }))
@@ -241,11 +246,17 @@ $minimap-width: 168px;
     align-items: center;
     gap: 6px;
     padding: 2px 0;
+    flex-wrap: wrap;
 
     &--eliminated {
       opacity: 0.4;
       text-decoration: line-through;
     }
+  }
+
+  &__leader {
+    font-size: 11px;
+    color: #f0c67b;
   }
 
   &__dot {

@@ -59,6 +59,9 @@
         </g>
       </g>
     </g>
+    <g v-if="isLeader" :transform="place">
+      <path d="M-0.21 -1.52L-0.25 -1.77L-0.11 -1.66L0 -1.84L0.11 -1.66L0.25 -1.77L0.21 -1.52Z" class="map-unit__crown" />
+    </g>
   </g>
 </template>
 
@@ -81,6 +84,7 @@ const props = defineProps({
 const store = useStore()
 const type = computed(() => UNIT_TYPES[props.unit.type])
 const group = computed(() => store.getters['game/getGroup'](props.unit.groupId))
+const isLeader = computed(() => store.getters['game/getGroupLeader'](props.unit.groupId)?.id === props.unit.id)
 const selected = computed(() => store.getters['game/isSelected'](props.unit.id))
 const classes = computed(() => ({ 'map-unit--selected': selected.value }))
 const orders = computed(() => store.getters['game/getUnitEvents'](props.unit.id))
@@ -165,6 +169,11 @@ const onToggle = () => props.actions.toggleSelected(props.unit.id)
   // цвета частей фигурки
   &__body {
     fill: var(--color);
+  }
+
+  &__crown {
+    fill: #f0c67b;
+    pointer-events: none;
   }
 
   &__dark {
