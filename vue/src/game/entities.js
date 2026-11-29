@@ -52,7 +52,7 @@ export const UNIT_TYPES = {
 // spawns - тип персонажа или список типов, которые здание создает (нет поля - никого не создает)
 // новым зданиям пока задано базовое здоровье дома
 // height - высота стен в клетках (для объемной картинки), buildTime - секунды стройки
-// stores - склад: сюда сдают добычу
+// stores - склад: сюда сдают добычу, market - рынок для обмена ресурсов
 export const BUILDING_TYPES = {
   tower: {
     name: 'Вышка', maxHp: 160, size: 1, height: 2.2,
@@ -66,6 +66,11 @@ export const BUILDING_TYPES = {
     name: 'Амбар', maxHp: 200, size: 3, height: 1.2,
     buildTime: 3, color: '#8a7048', stores: true,
     cost: { wood: 20, stone: 10 },
+  },
+  market: {
+    name: 'Рынок', maxHp: 200, size: 3, height: 0.4,
+    buildTime: 4, color: '#9a6a4a', market: true,
+    cost: { wood: 25, stone: 10 },
   },
   barracks: {
     name: 'Логово', maxHp: 160, size: 3, height: 1.3,
