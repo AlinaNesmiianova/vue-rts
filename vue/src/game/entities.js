@@ -4,6 +4,7 @@
 
 import { TERRAIN_TYPES } from './map.js'
 import { RESOURCE_TYPES } from './resources.js'
+import { areAllied } from './groups.js'
 
 export const KINDS = { UNIT: 'unit', BUILDING: 'building', RESOURCE: 'resource' }
 
@@ -153,8 +154,9 @@ export const nearestStorage = (entities, groupId, point) => {
 }
 
 // атаковать можно только живого противника, будь то персонаж или здание
-export const canAttack = (unit, target) =>
-  !!unit && isUnit(unit) && unit.hp > 0 && !!target && target.hp > 0 && unit.groupId !== target.groupId
+export const canAttack = (unit, target, relations = []) =>
+  !!unit && isUnit(unit) && unit.hp > 0 && !!target && target.hp > 0 &&
+  unit.groupId !== target.groupId && !areAllied(relations, unit.groupId, target.groupId)
 
 // сначала ищем фигуру под курсором, затем небольшой допуск вокруг нее
 const HIT_PADDING = 0.35
