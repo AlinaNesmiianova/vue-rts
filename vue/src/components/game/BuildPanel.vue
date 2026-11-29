@@ -35,7 +35,7 @@
         class="build-panel__item"
         :class="item.classes"
         :style="item.style"
-        :disabled="finished"
+        :disabled="item.disabled"
         @click="onBuildClick(item.key)"
       >
         <!-- значок цвета выбранного клана: кубик здания или корпус лодки -->
@@ -53,6 +53,12 @@
         </svg>
         <span class="build-panel__name">{{ item.name }}</span>
         <span class="build-panel__size">{{ item.size }}</span>
+        <span class="build-panel__cost">
+          <span
+            v-for="cost in item.cost"
+            :key="cost.type"
+          >{{ cost.label }}</span>
+        </span>
       </button>
     </template>
 
@@ -68,7 +74,7 @@ import { computed } from 'vue'
 import { useStore } from 'vuex'
 import { BUILDING_TYPES, UNIT_TYPES } from '@/game/entities'
 import { colorOf } from '@/game/groups'
-import { stockRows } from '@/game/resources'
+import { costRows, stockRows } from '@/game/resources'
 import { PHASES } from '@/store/game'
 
 const props = defineProps({
@@ -90,7 +96,9 @@ const toItem = (key, type) => ({
   key,
   name: type.name,
   ship: !!type.ship,
-  size: type.ship ? type.size : `${type.size}×${type.size}`,
+  size: `Размер ${type.ship ? type.size : `${type.size}×${type.size}`}`,
+  cost: costRows(type.cost),
+  disabled: finished.value || !store.getters['game/canAfford'](type.cost, buildGroupId.value),
   classes: { 'build-panel__item--active': placement.value?.type === key },
   style: { '--color': colorOf(buildGroup.value) },
 })
@@ -144,9 +152,10 @@ const onBuildClick = (key) => props.actions.startPlacement(key)
 
   &__item {
     @include ui.button;
-    display: flex;
-    align-items: center;
-    gap: 6px;
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    align-items: start;
+    gap: 3px 6px;
     text-align: left;
 
     &--active {
@@ -156,7 +165,8 @@ const onBuildClick = (key) => props.actions.startPlacement(key)
   }
 
   &__icon {
-    flex-shrink: 0;
+    grid-row: 1;
+    grid-column: 1;
     width: 16px;
     height: 16px;
 
@@ -179,12 +189,32 @@ const onBuildClick = (key) => props.actions.startPlacement(key)
   }
 
   &__name {
-    flex: 1;
+    grid-row: 1;
+    grid-column: 2;
+    min-width: 0;
+    line-height: 1.25;
   }
 
   &__size {
+    grid-row: 2;
+    grid-column: 2;
     color: ui.$muted;
-    font-size: 12px;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+
+  &__cost {
+    display: flex;
+    grid-row: 3;
+    grid-column: 2;
+    flex-direction: column;
+    gap: 1px;
+    color: ui.$muted;
+    font-size: 10px;
+
+    span {
+      white-space: nowrap;
+    }
   }
 
   &__hint {

@@ -20,6 +20,30 @@ export const START_STOCK = { wood: 100, stone: 50, ore: 20, gold: 20 }
 // у каждого клана свой запас, копия, чтобы кланы не делили один объект
 export const createStock = (stock = START_STOCK) => ({ ...stock })
 
+export const scaleCost = (cost, count = 1) => Object.fromEntries(
+  Object.entries(cost).map(([type, amount]) => [type, amount * count]),
+)
+
+export const canAfford = (stock, cost, count = 1) => Object.entries(cost)
+  .every(([type, amount]) => (stock?.[type] ?? 0) >= amount * count)
+
+export const spendResources = (stock, cost, count = 1) => {
+  const total = scaleCost(cost, count)
+  return Object.fromEntries(Object.keys(RESOURCES).map((type) => [
+    type,
+    (stock?.[type] ?? 0) - (total[type] ?? 0),
+  ]))
+}
+
+export const costRows = (cost, count = 1) => Object.entries(cost).map(([type, amount]) => ({
+  type,
+  label: `${RESOURCES[type]} ${amount * count}`,
+}))
+
+export const costLabel = (cost, count = 1) => costRows(cost, count)
+  .map((row) => row.label)
+  .join(' · ')
+
 // строки для интерфейса: название и сколько есть, в порядке RESOURCES
 export const stockRows = (stock) => Object.entries(RESOURCES).map(([key, name]) => ({
   key,

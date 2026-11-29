@@ -4,17 +4,19 @@
 import { cameraMatrix, createCamera, panCamera, screenToWorld, worldToScreen, zoomCamera } from '../game/camera.js'
 import { containsPoint, createSquareMap } from '../game/map.js'
 import {
-  BUILDING_TYPES, canAttack, createBuilding, createUnit, isBuilding, isBuilt, isGatherer, isResource, isUnit, typeOf, UNIT_TYPES,
+  BUILDING_TYPES, canAttack, createBuilding, createUnit,
+  isBuilding, isBuilt, isGatherer, isResource, isUnit,
+  typeOf, UNIT_TYPES,
 } from '../game/entities.js'
 import { addOrders, ORDER_TYPES } from '../game/events.js'
 import { advanceFrame } from '../game/frame.js'
 import { createGroup } from '../game/groups.js'
-import { createStock } from '../game/resources.js'
+import { canAfford, createStock, spendResources } from '../game/resources.js'
 import { createBase, createBattle, DEFAULT_GROUP_COUNT, planAttacks } from '../game/scenarios.js'
 import { getGameResult, remainingGroups } from '../game/result.js'
-import { canPlaceBuilding, shipyardDirection, snapToGrid } from '../game/placement.js'
+import { canPlaceBuilding, placementTypeOf, shipyardDirection, snapToGrid } from '../game/placement.js'
 import { assignSlots, formationSlots, insideRect, toggleId, toRect } from '../game/selection.js'
-import { findSpawnPoint } from '../game/spawn.js'
+import { findSpawnPoints } from '../game/spawn.js'
 
 const MAP_SIZE = 120
 const byDepth = (a, b) => a.x + a.y - (b.x + b.y)
@@ -54,6 +56,7 @@ export const MUTATIONS = {
   SET_PLACEMENT: 'SET_PLACEMENT',
   SET_BUILD_GROUP: 'SET_BUILD_GROUP',
   ADD_GROUP: 'ADD_GROUP',
+  SPEND_RESOURCES: 'SPEND_RESOURCES',
 }
 
 // Если была уничтожена последняя сущность предпоследней группы, игра окончена.
@@ -113,9 +116,21 @@ export default {
     getCameraMatrix: (state) => cameraMatrix(state.camera, state.viewport),
     toScreen: (state) => (point) => worldToScreen(state.camera, state.viewport, point),
     getPlacement: (state) => state.placement,
+
+    canAfford: (state) => (cost, groupId = state.buildGroupId, count = 1) => {
+      const group = state.groups.find((item) => item.id === groupId)
+      return !!group && canAfford(group.resources, cost, count)
+    },
     isPlacementValid: (state) => {
       const placement = state.placement
       if (!placement || placement.x === null || state.phase === PHASES.FINISHED) return false
+
+      const objectType = placementTypeOf(placement.type)
+      if (!objectType) return false
+
+      const group = state.groups.find((item) => item.id === state.buildGroupId)
+      if (!group || !canAfford(group.resources, objectType.cost)) return false
+
       return canPlaceBuilding(state.map, state.entities, placement.type, placement)
     },
   },
@@ -192,6 +207,10 @@ export default {
     },
     [MUTATIONS.ADD_GROUP]: (state, group) => {
       state.groups = [...state.groups, group]
+    },
+    [MUTATIONS.SPEND_RESOURCES]: (state, { groupId, cost, count = 1 }) => {
+      const group = state.groups.find((item) => item.id === groupId)
+      if (group) group.resources = spendResources(group.resources, cost, count)
     },
   },
   actions: {
@@ -331,13 +350,25 @@ export default {
       dispatch('centerCamera', base[0])
     },
     // нажали кнопку здания: начинаем стройку, а если это здание уже строим - отменяем
-    startPlacement: ({ commit, state }, type) => {
+    startPlacement: ({ commit, state, getters }, type) => {
       if (state.phase === PHASES.FINISHED) return
-      commit(MUTATIONS.SET_PLACEMENT, state.placement?.type === type ? null : { type, x: null, y: null })
+
+      if (state.placement?.type === type) {
+        commit(MUTATIONS.SET_PLACEMENT, null)
+        return
+      }
+
+      const objectType = placementTypeOf(type)
+      if (!objectType || !getters.canAfford(objectType.cost)) return
+
+      commit(MUTATIONS.SET_PLACEMENT, { type, x: null, y: null })
     },
     movePlacement: ({ commit, state }, screenPoint) => {
+      if (!state.placement) return
+
       const point = screenToWorld(state.camera, state.viewport, screenPoint)
       const cell = snapToGrid(state.placement.type, point)
+
       commit(MUTATIONS.SET_PLACEMENT, { ...state.placement, ...cell })
     },
     cancelPlacement: ({ commit }) => {
@@ -346,28 +377,49 @@ export default {
     // строим для выбранной группы; keep - не выходить из стройки (shift)
     placeBuilding: ({ commit, state, getters }, { keep = false } = {}) => {
       if (state.phase === PHASES.FINISHED || !getters.isPlacementValid) return
+
       const { type, x, y } = state.placement
+      const groupId = state.buildGroupId
+      const { ship, cost } = placementTypeOf(type)
+
       // корабль появляется сразу, здание начинает строиться с нуля
-      const entity = UNIT_TYPES[type]?.ship
-        ? createUnit(type, x, y, state.buildGroupId)
-        : { ...createBuilding(type, x, y, state.buildGroupId, type === 'shipyard' ? shipyardDirection(state.map, { x, y }) : undefined), progress: 0 }
+      let entity
+      if (ship) {
+        entity = createUnit(type, x, y, groupId)
+      } else {
+        const direction = type === 'shipyard' ? shipyardDirection(state.map, { x, y }) : undefined
+        entity = createBuilding(type, x, y, groupId, direction)
+        entity.progress = 0
+      }
+
+      commit(MUTATIONS.SPEND_RESOURCES, { groupId, cost })
       commit(MUTATIONS.ADD_ENTITY, entity)
+
       if (!keep) commit(MUTATIONS.SET_PLACEMENT, null)
     },
-    // каждый следующий персонаж ищет место с учетом предыдущих и наследует группу здания
-    spawnUnits: ({ commit, state }, { id, count = 1, type }) => {
+
+    spawnUnits: ({ commit, state, getters }, { id, count = 1, type }) => {
       if (state.phase === PHASES.FINISHED) return
+      if (!Number.isInteger(count) || count <= 0) return
+
       const building = state.entities.find((entity) => entity.id === id && isBuilding(entity))
       if (!building || !isBuilt(building)) return // недостроенное здание никого не создает
-      const spawns = building && BUILDING_TYPES[building.type].spawns
+
+      const spawns = BUILDING_TYPES[building.type].spawns
       const types = Array.isArray(spawns) ? spawns : spawns ? [spawns] : []
       const unitType = type ?? types[0]
       if (!types.includes(unitType)) return
-      for (let n = 0; n < count; n++) {
-        const point = findSpawnPoint(state.map, state.entities, building, unitType)
-        if (!point) return
-        commit(MUTATIONS.ADD_ENTITY, createUnit(unitType, point.x, point.y, building.groupId))
-      }
+
+      const cost = UNIT_TYPES[unitType].cost
+      if (!getters.canAfford(cost, building.groupId, count)) return
+
+      const points = findSpawnPoints(state.map, state.entities, building, unitType, count)
+      if (!points) return
+
+      commit(MUTATIONS.SPEND_RESOURCES, { groupId: building.groupId, cost, count })
+      points.forEach(({ x, y }) => {
+        commit(MUTATIONS.ADD_ENTITY, createUnit(unitType, x, y, building.groupId))
+      })
     },
   },
 }
