@@ -9,16 +9,42 @@ export const KINDS = { UNIT: 'unit', BUILDING: 'building', RESOURCE: 'resource' 
 
 // водным типам пока заданы базовые боевые характеристики медленного персонажа
 export const UNIT_TYPES = {
-  slow: { name: 'Оборотень', maxHp: 120, attack: 18, attackSpeed: 1, speed: 1.5, size: 0.8, color: '#3d6fb8', terrain: TERRAIN_TYPES.LAND },
-  fast: { name: 'Вампир', maxHp: 75, attack: 11, attackSpeed: 2, speed: 7, size: 0.8, color: '#b8432f', terrain: TERRAIN_TYPES.LAND },
-  worker: {
-    name: 'Рабочий', maxHp: 50, attack: 4, attackSpeed: 1, speed: 2.5, size: 0.8, color: '#b58a54', terrain: TERRAIN_TYPES.LAND,
-    gatherRate: 1, carryCapacity: 10, // единиц ресурса в секунду и за одну ходку
+  slow: {
+    name: 'Оборотень', maxHp: 120, attack: 18, attackSpeed: 1,
+    speed: 1.5, size: 0.8, color: '#3d6fb8', terrain: TERRAIN_TYPES.LAND,
+    cost: { wood: 5, ore: 2 },
   },
-  swimmer: { name: 'Ловец', maxHp: 120, attack: 18, attackSpeed: 1, speed: 2, size: 0.8, color: '#e0c55a', terrain: TERRAIN_TYPES.WATER },
-  boat: { name: 'Каноэ', maxHp: 120, attack: 18, attackSpeed: 1, speed: 3, size: 0.8, color: '#d6ac6a', terrain: TERRAIN_TYPES.WATER, ship: true },
-  ship: { name: 'Лодка', maxHp: 120, attack: 18, attackSpeed: 1, speed: 2, size: 1.6, color: '#bd8050', terrain: TERRAIN_TYPES.WATER, ship: true },
-  largeShip: { name: 'Баржа', maxHp: 120, attack: 18, attackSpeed: 1, speed: 1.5, size: 2.4, color: '#926347', terrain: TERRAIN_TYPES.WATER, ship: true },
+  fast: {
+    name: 'Вампир', maxHp: 75, attack: 11, attackSpeed: 2,
+    speed: 7, size: 0.8, color: '#b8432f', terrain: TERRAIN_TYPES.LAND,
+    cost: { gold: 5 },
+  },
+  worker: {
+    name: 'Рабочий', maxHp: 50, attack: 4, attackSpeed: 1,
+    speed: 2.5, size: 0.8, color: '#b58a54', terrain: TERRAIN_TYPES.LAND,
+    gatherRate: 1, carryCapacity: 10, // единиц ресурса в секунду и за одну ходку
+    cost: { ore: 5 },
+  },
+  swimmer: {
+    name: 'Ловец', maxHp: 120, attack: 18, attackSpeed: 1,
+    speed: 2, size: 0.8, color: '#e0c55a', terrain: TERRAIN_TYPES.WATER,
+    cost: { wood: 5 },
+  },
+  boat: {
+    name: 'Каноэ', maxHp: 120, attack: 18, attackSpeed: 1,
+    speed: 3, size: 0.8, color: '#d6ac6a', terrain: TERRAIN_TYPES.WATER,
+    ship: true, cost: { wood: 5 },
+  },
+  ship: {
+    name: 'Лодка', maxHp: 120, attack: 18, attackSpeed: 1,
+    speed: 2, size: 1.6, color: '#bd8050', terrain: TERRAIN_TYPES.WATER,
+    ship: true, cost: { wood: 8, stone: 3 },
+  },
+  largeShip: {
+    name: 'Баржа', maxHp: 120, attack: 18, attackSpeed: 1,
+    speed: 1.5, size: 2.4, color: '#926347', terrain: TERRAIN_TYPES.WATER,
+    ship: true, cost: { wood: 10, stone: 5 },
+  },
 }
 
 // здание size x size клеток; порядок здесь = порядок кнопок в панели стройки
@@ -27,19 +53,39 @@ export const UNIT_TYPES = {
 // height - высота стен в клетках (для объемной картинки), buildTime - секунды стройки
 // stores - склад: сюда сдают добычу
 export const BUILDING_TYPES = {
-  tower: { name: 'Вышка', maxHp: 160, size: 1, height: 2.2, buildTime: 2, color: '#6f7d5c' },
-  house: { name: 'Хижина', maxHp: 160, size: 2, height: 1, buildTime: 2, color: '#8a6d4b' },
+  tower: {
+    name: 'Вышка', maxHp: 160, size: 1, height: 2.2,
+    buildTime: 2, color: '#6f7d5c', cost: { wood: 10, stone: 5 },
+  },
+  house: {
+    name: 'Хижина', maxHp: 160, size: 2, height: 1,
+    buildTime: 2, color: '#8a6d4b', cost: { wood: 15 },
+  },
   storage: {
-    name: 'Амбар', maxHp: 200, size: 3, height: 1.2, buildTime: 3, color: '#8a7048',
-    stores: true,
+    name: 'Амбар', maxHp: 200, size: 3, height: 1.2,
+    buildTime: 3, color: '#8a7048', stores: true,
+    cost: { wood: 20, stone: 10 },
   },
-  barracks: { name: 'Логово', maxHp: 160, size: 3, height: 1.3, buildTime: 3, color: '#6b5b7b', spawns: 'slow' },
+  barracks: {
+    name: 'Логово', maxHp: 160, size: 3, height: 1.3,
+    buildTime: 3, color: '#6b5b7b', spawns: 'slow',
+    cost: { wood: 15, stone: 5 },
+  },
   castle: {
-    name: 'Особняк', maxHp: 400, size: 4, height: 2.4, buildTime: 5, color: '#7d7f86',
-    spawns: ['fast', 'worker'], stores: true,
+    name: 'Особняк', maxHp: 400, size: 4, height: 2.4,
+    buildTime: 5, color: '#7d7f86', spawns: ['fast', 'worker'], stores: true,
+    cost: { wood: 40, stone: 20, gold: 10 },
   },
-  shipyard: { name: 'Лодочный сарай', maxHp: 160, size: 6, height: 0.8, buildTime: 4, color: '#96724e', spawns: ['boat', 'ship', 'largeShip'] },
-  waterBase: { name: 'Пристань', maxHp: 160, size: 3, height: 0.6, buildTime: 3, color: '#438a98', terrain: TERRAIN_TYPES.WATER, spawns: 'swimmer' },
+  shipyard: {
+    name: 'Лодочный сарай', maxHp: 160, size: 6, height: 0.8,
+    buildTime: 4, color: '#96724e', spawns: ['boat', 'ship', 'largeShip'],
+    cost: { wood: 20, stone: 10 },
+  },
+  waterBase: {
+    name: 'Пристань', maxHp: 160, size: 3, height: 0.6,
+    buildTime: 3, color: '#438a98', terrain: TERRAIN_TYPES.WATER,
+    spawns: 'swimmer', cost: { wood: 15, stone: 5 },
+  },
 }
 
 let nextId = 1

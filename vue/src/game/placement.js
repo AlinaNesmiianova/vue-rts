@@ -127,6 +127,12 @@ export const isSegmentClear = (from, to, radius, entity, unitType) => {
     ].every((corner) => distanceToSegment(corner, from, to) + COLLISION_EPSILON >= radius))
 }
 
+export const placementTypeOf = (type) => {
+  if (Object.hasOwn(BUILDING_TYPES, type)) return BUILDING_TYPES[type]
+  const unitType = UNIT_TYPES[type]
+  return unitType?.ship ? unitType : null
+}
+
 // здание N x N ставим ровно по клеткам, курсор - примерно центр здания
 export const snapToGrid = (type, point) => {
   if (UNIT_TYPES[type]?.ship) return point

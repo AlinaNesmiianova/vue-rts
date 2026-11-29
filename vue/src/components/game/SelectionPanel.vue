@@ -48,14 +48,15 @@
           class="selection-panel__actions"
         >
           <span>Создать: {{ spawn.name }}</span>
+          <span class="selection-panel__cost">{{ spawn.cost }}</span>
           <button
-            v-for="count in SPAWN_COUNTS"
-            :key="count"
+            v-for="button in spawn.buttons"
+            :key="button.count"
             type="button"
             class="selection-panel__spawn"
-            :disabled="finished"
-            @click="onSpawn(spawn.type, count)"
-          >×{{ count }}</button>
+            :disabled="button.disabled"
+            @click="onSpawn(spawn.type, button.count)"
+          >×{{ button.count }}</button>
         </div>
       </template>
 
@@ -107,7 +108,7 @@ import { computed } from 'vue'
 import { useStore } from 'vuex'
 import { isBuilt, isGatherer, isResource, isUnit, typeOf, UNIT_TYPES } from '@/game/entities'
 import { ORDER_TYPES } from '@/game/events'
-import { RESOURCES, stockRows } from '@/game/resources'
+import { costLabel, RESOURCES, stockRows } from '@/game/resources'
 import { PHASES } from '@/store/game'
 
 const SPAWN_COUNTS = [1, 5, 10]
@@ -151,7 +152,20 @@ const selectedSummary = computed(() => {
 const spawnOptions = computed(() => {
   const spawns = type.value?.spawns
   const types = Array.isArray(spawns) ? spawns : spawns ? [spawns] : []
-  return types.map((spawnType) => ({ type: spawnType, name: UNIT_TYPES[spawnType].name }))
+
+  return types.map((spawnType) => {
+    const unitType = UNIT_TYPES[spawnType]
+
+    return {
+      type: spawnType,
+      name: unitType.name,
+      cost: costLabel(unitType.cost),
+      buttons: SPAWN_COUNTS.map((count) => ({
+        count,
+        disabled: finished.value || !store.getters['game/canAfford'](unitType.cost, entity.value.groupId, count),
+      })),
+    }
+  })
 })
 
 // выбрано недостроенное здание
@@ -262,6 +276,10 @@ const onSelfDestruct = () => props.actions.selfDestruct(entity.value.id)
   &__spawn {
     @include ui.button;
     padding: 3px 8px;
+  }
+
+  &__cost {
+    font-size: 11px;
   }
 
   &__hint {
