@@ -104,7 +104,7 @@
     </div>
 
     <template v-if="emptySelection">
-      <span class="selection-panel__hint">ЛКМ — выбрать · рамка — несколько · ПКМ — идти / атаковать / добывать рабочим · Shift + ПКМ — в очередь · WASD — камера</span>
+      <span class="selection-panel__hint">ЛКМ — выбрать · рамка — несколько · ПКМ — идти / атаковать / добывать смертным · Shift + ПКМ — в очередь · WASD — камера</span>
     </template>
   </div>
 </template>
