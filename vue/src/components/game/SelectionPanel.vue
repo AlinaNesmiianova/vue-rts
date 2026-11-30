@@ -8,14 +8,28 @@
     <template v-else-if="entity">
       <div class="selection-panel__heading">
         <strong>{{ type.name }}</strong>
-        <span class="selection-panel__group" :style="groupStyle">{{ groupName }}</span>
+        <span
+          v-if="group"
+          class="selection-panel__group"
+          :style="groupStyle"
+        >{{ groupName }}</span>
       </div>
-      <div class="selection-panel__details">
+      <!-- у ресурса нет здоровья и клана, только запас -->
+      <div v-if="entityIsResource" class="selection-panel__details">
+        <span>Ресурс: <strong>{{ resourceName }}</strong></span>
+        <span>Осталось: <strong>{{ entity.amount }} / {{ type.amount }}</strong></span>
+      </div>
+      <div v-else class="selection-panel__details">
         <span>Здоровье: <strong>{{ entity.hp }} / {{ type.maxHp }}</strong></span>
         <template v-if="entityIsUnit">
           <span>Сила: <strong>{{ type.attack }}</strong></span>
           <span>Ходьба: <strong>{{ type.speed }} кл/с</strong></span>
           <span>Атака: <strong>{{ type.attackSpeed }} уд/с</strong></span>
+        </template>
+        <template v-if="canGather">
+          <span>Добыча: <strong>{{ type.gatherRate }} ед/с</strong></span>
+          <span>За ходку: <strong>{{ type.carryCapacity }} ед.</strong></span>
+          <span v-if="cargoLabel">Груз: <strong>{{ cargoLabel }}</strong></span>
         </template>
         <span>Клетка: <strong>{{ cell }}</strong></span>
       </div>
@@ -34,16 +48,34 @@
           class="selection-panel__actions"
         >
           <span>Создать: {{ spawn.name }}</span>
+          <span class="selection-panel__cost">{{ spawn.cost }}</span>
           <button
-            v-for="count in SPAWN_COUNTS"
-            :key="count"
+            v-for="button in spawn.buttons"
+            :key="button.count"
             type="button"
             class="selection-panel__spawn"
-            :disabled="finished"
-            @click="onSpawn(spawn.type, count)"
-          >×{{ count }}</button>
+            :disabled="button.disabled"
+            @click="onSpawn(spawn.type, button.count)"
+          >×{{ button.count }}</button>
         </div>
       </template>
+
+      <!-- амбар и особняк хранят добычу: показываем запасы клана -->
+      <div v-if="storedStock.length" class="selection-panel__actions">
+        <span>Запасы клана:</span>
+        <strong
+          v-for="row in storedStock"
+          :key="row.key"
+          :class="row.classes"
+          :title="row.name"
+        >{{ row.amount }}</strong>
+      </div>
+      <MarketPanel
+        v-if="isMarket"
+        class="selection-panel__actions"
+        :market="entity"
+        :actions="actions"
+      />
 
       <div v-if="entityIsUnit" class="selection-panel__actions">
         <span>{{ orderStatus }} · Команд: {{ orders.length }}</span>
@@ -72,7 +104,7 @@
     </div>
 
     <template v-if="emptySelection">
-      <span class="selection-panel__hint">ЛКМ — выбрать · рамка — несколько · ПКМ — идти / атаковать · Shift + ПКМ — в очередь · WASD — камера</span>
+      <span class="selection-panel__hint">ЛКМ — выбрать · рамка — несколько · ПКМ — идти / атаковать / добывать смертным · Shift + ПКМ — в очередь · WASD — камера</span>
     </template>
   </div>
 </template>
@@ -80,8 +112,12 @@
 <script setup>
 import { computed } from 'vue'
 import { useStore } from 'vuex'
-import { isBuilt, isUnit, typeOf, UNIT_TYPES } from '@/game/entities'
+import { isBuilt, isGatherer, isResource, isUnit, typeOf, UNIT_TYPES } from '@/game/entities'
+import { ORDER_TYPES } from '@/game/events'
+import { areAllied } from '@/game/groups'
+import { costLabel, RESOURCES, stockRows } from '@/game/resources'
 import { PHASES } from '@/store/game'
+import MarketPanel from './MarketPanel.vue'
 
 const SPAWN_COUNTS = [1, 5, 10]
 
@@ -95,7 +131,14 @@ const emptySelection = computed(() => !selected.value.length)
 const multiple = computed(() => selected.value.length > 1)
 const entity = computed(() => selected.value[0] ?? null)
 const entityIsUnit = computed(() => !!entity.value && isUnit(entity.value))
+const entityIsResource = computed(() => !!entity.value && isResource(entity.value))
+const resourceName = computed(() => entity.value && RESOURCES[entity.value.type])
 const type = computed(() => entity.value && typeOf(entity.value))
+const canGather = computed(() => !!entity.value && isGatherer(entity.value))
+const cargoLabel = computed(() => {
+  const cargo = entity.value?.cargo
+  return cargo ? `${RESOURCES[cargo.type]} ×${cargo.amount}` : ''
+})
 const group = computed(() => entity.value && store.getters['game/getGroup'](entity.value.groupId))
 const groupName = computed(() => group.value?.name)
 const groupStyle = computed(() => ({ borderColor: group.value?.color, color: group.value?.color }))
@@ -117,17 +160,45 @@ const selectedSummary = computed(() => {
 const spawnOptions = computed(() => {
   const spawns = type.value?.spawns
   const types = Array.isArray(spawns) ? spawns : spawns ? [spawns] : []
-  return types.map((spawnType) => ({ type: spawnType, name: UNIT_TYPES[spawnType].name }))
+
+  return types.map((spawnType) => {
+    const unitType = UNIT_TYPES[spawnType]
+
+    return {
+      type: spawnType,
+      name: unitType.name,
+      cost: costLabel(unitType.cost),
+      buttons: SPAWN_COUNTS.map((count) => ({
+        count,
+        disabled: finished.value || !store.getters['game/canAfford'](unitType.cost, entity.value.groupId, count),
+      })),
+    }
+  })
 })
 
 // выбрано недостроенное здание
 const constructing = computed(() => !!entity.value && !entityIsUnit.value && !isBuilt(entity.value))
+// достроенное здание: только у него работают склад и рынок
+const readyBuilding = computed(() => {
+  if (!entity.value || entityIsUnit.value || entityIsResource.value) return false
+  return !constructing.value
+})
+const isMarket = computed(() => readyBuilding.value && !!type.value.market)
+const storedStock = computed(() => {
+  if (!readyBuilding.value || !type.value.stores) return []
+  return stockRows(group.value?.resources).map((row) => ({
+    ...row,
+    classes: ['selection-panel__resource', `selection-panel__resource--${row.key}`],
+  }))
+})
 const buildPercent = computed(() => (constructing.value ? Math.floor(entity.value.progress * 100) : 0))
 const progressStyle = computed(() => ({ width: `${buildPercent.value}%` }))
 
 const orderStatus = computed(() => {
-  if (!orders.value.length) return 'Ожидает приказа'
-  return orders.value[0].type === 'attack' ? 'Атакует противника' : 'Перемещается'
+  const order = orders.value[0]
+  if (!order) return 'Ожидает приказа'
+  if (order.type === ORDER_TYPES.GATHER) return 'Добывает ресурсы'
+  return order.type === ORDER_TYPES.ATTACK ? 'Атакует противника' : 'Перемещается'
 })
 
 // кланы, которые можно атаковать: живые и не единственный клан всех выбранных бойцов
@@ -136,8 +207,9 @@ const attackOptions = computed(() => {
   if (!units.length || finished.value) return []
   const ownGroups = new Set(units.map((unit) => unit.groupId))
   const aliveGroups = new Set(store.state.game.entities.map((item) => item.groupId))
+  const relations = store.state.game.relations
   return store.state.game.groups
-    .filter((clan) => aliveGroups.has(clan.id) && !(ownGroups.size === 1 && ownGroups.has(clan.id)))
+    .filter((clan) => aliveGroups.has(clan.id) && [...ownGroups].some((id) => id !== clan.id && !areAllied(relations, id, clan.id)))
     .map((clan) => ({ id: clan.id, name: clan.name, style: { borderColor: clan.color, color: clan.color } }))
 })
 
@@ -186,6 +258,10 @@ const onSelfDestruct = () => props.actions.selfDestruct(entity.value.id)
     }
   }
 
+  &__resource {
+    @include ui.resource-dot;
+  }
+
   &__group {
     padding: 1px 7px;
     border: 1px solid;
@@ -210,6 +286,10 @@ const onSelfDestruct = () => props.actions.selfDestruct(entity.value.id)
   &__spawn {
     @include ui.button;
     padding: 3px 8px;
+  }
+
+  &__cost {
+    font-size: 11px;
   }
 
   &__hint {
