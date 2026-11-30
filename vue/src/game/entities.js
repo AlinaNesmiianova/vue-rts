@@ -21,7 +21,7 @@ export const UNIT_TYPES = {
     cost: { gold: 5 },
   },
   worker: {
-    name: 'Рабочий', maxHp: 50, attack: 4, attackSpeed: 1,
+    name: 'Простой смертный', maxHp: 50, attack: 4, attackSpeed: 1,
     speed: 2.5, size: 0.8, color: '#b58a54', terrain: TERRAIN_TYPES.LAND,
     gatherRate: 1, carryCapacity: 10, // единиц ресурса в секунду и за одну ходку
     cost: { ore: 5 },

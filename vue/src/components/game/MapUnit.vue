@@ -54,16 +54,13 @@
     />
 
     <g v-else :transform="place">
-      <!-- поворот к цели, затем анимация позы: transform у этих групп не пересекается -->
-      <g :transform="facing">
-        <g class="map-unit__pose" :class="pose">
-          <component
-            :is="shape.tag"
-            v-for="(shape, index) in figure"
-            :key="index"
-            v-bind="shape"
-          />
-        </g>
+      <!-- модель уже повернута по facing, группа позы только анимирует -->
+      <g class="map-unit__pose" :class="pose">
+        <polygon
+          v-for="(face, index) in faces"
+          :key="index"
+          v-bind="face"
+        />
       </g>
     </g>
     <g v-if="isLeader" :transform="place">
@@ -79,7 +76,8 @@ import { shipPoints, UNIT_TYPES } from '@/game/entities'
 import { ORDER_TYPES } from '@/game/events'
 import { colorOf } from '@/game/groups'
 import { DEFAULT_FACING, facingOf, facingTowards, facingVector } from '@/game/facing'
-import { FIGURES, toPoints, UPRIGHT } from '@/game/visuals'
+import { renderModel } from '@/game/model3d'
+import { MODELS, toPoints, UPRIGHT } from '@/game/visuals'
 
 const FINISH_SIZE = 0.5
 const HIT_TIME = 200 // мс, вспышка при попадании
@@ -99,36 +97,32 @@ const orders = computed(() => store.getters['game/getUnitEvents'](props.unit.id)
 const colorStyle = computed(() => ({ '--color': colorOf(group.value) }))
 const hull = computed(() => (type.value.ship ? shipPoints(props.unit.x, props.unit.y, type.value.size) : null))
 
-// фигурка стоит в точке персонажа, размер по size (фигурки нарисованы для 0.8)
+// фигурка стоит в точке персонажа, размер по size (модели сделаны для 0.8)
 const place = computed(() => `translate(${props.unit.x} ${props.unit.y}) ${UPRIGHT} scale(${type.value.size / 0.8})`)
-const figure = computed(() => (FIGURES[props.unit.type] ?? []).map(({ part, ...shape }) => ({ ...shape, class: `map-unit__${part}` })))
 
-// куда смотрит: на цель атаки, иначе куда шел последний раз (вправо на экране - рост x - y)
-const lastDirection = ref(1)
-watch(() => props.unit.x - props.unit.y, (now, before) => {
-  if (now !== before) lastDirection.value = Math.sign(now - before)
+// куда смотрит, одна из 8 сторон: на цель атаки, иначе куда шел последний раз
+// сдвиг меряем от точки прошлого поворота: мелкие толчки соседей направление не меняют,
+// а медленный шаг за много кадров все равно накопится
+const MIN_STEP = 0.05
+const lastFacing = ref(DEFAULT_FACING)
+let anchor = { x: props.unit.x, y: props.unit.y }
+watch(() => [props.unit.x, props.unit.y], ([x, y]) => {
+  if (Math.hypot(x - anchor.x, y - anchor.y) < MIN_STEP) return
+  lastFacing.value = facingOf(x - anchor.x, y - anchor.y) ?? lastFacing.value
+  anchor = { x, y }
 })
 const enemy = computed(() => findEntity(props.unit.attackTargetId))
-const facing = computed(() => {
-  const direction = enemy.value ? Math.sign(enemy.value.x - enemy.value.y - (props.unit.x - props.unit.y)) || 1 : lastDirection.value
-  return direction < 0 ? 'scale(-1 1)' : ''
-})
+const facing = computed(() => (enemy.value && facingTowards(props.unit, enemy.value)) || lastFacing.value)
 
-// сторона из 8: на цель атаки, иначе куда шел последний раз
-// мелкие сдвиги (расталкивание соседей) направление не меняют
-const MIN_STEP = 0.005
-const lastFacing = ref(DEFAULT_FACING)
-watch(() => [props.unit.x, props.unit.y], ([x, y], [px, py]) => {
-  if (Math.hypot(x - px, y - py) < MIN_STEP) return
-  lastFacing.value = facingOf(x - px, y - py) ?? lastFacing.value
-})
-const facing8 = computed(() => (enemy.value && facingTowards(props.unit, enemy.value)) || lastFacing.value)
+// объемная модель: видимые грани для текущей стороны, вид грани задает тень
+const faces = computed(() => renderModel(MODELS[props.unit.type] ?? [], facing.value)
+  .map(({ part, kind, points }) => ({ points, class: [`map-unit__${part}`, `map-unit__face--${kind}`] })))
 
 // стрелка-шеврон у ног: острие впереди на краю круга персонажа
 const arrow = computed(() => {
   if (hull.value) return null
   const radius = type.value.size / 2 + 0.15
-  const forward = facingVector(facing8.value)
+  const forward = facingVector(facing.value)
   const right = { x: -forward.y, y: forward.x }
   const at = (f, s) => ({ x: props.unit.x + forward.x * f + right.x * s, y: props.unit.y + forward.y * f + right.y * s })
   return toPoints([at(radius + 0.3, 0), at(radius, 0.22), at(radius + 0.08, 0), at(radius, -0.22)])
@@ -194,9 +188,19 @@ const onToggle = () => props.actions.toggleSelected(props.unit.id)
     stroke-width: 2;
   }
 
-  // цвета частей фигурки
+  // цвета частей фигурки: --fill - основной цвет, от него считаются тени граней объемной модели
+  &__body,
+  &__dark,
+  &__wood,
+  &__pale,
+  &__skin,
+  &__hair,
+  &__fang {
+    fill: var(--fill);
+  }
+
   &__body {
-    fill: var(--color);
+    --fill: var(--color);
   }
 
   &__crown {
@@ -205,7 +209,7 @@ const onToggle = () => props.actions.toggleSelected(props.unit.id)
   }
 
   &__dark {
-    fill: color-mix(in srgb, var(--color) 55%, #111);
+    --fill: color-mix(in srgb, var(--color) 55%, #111);
   }
 
   &__hull {
@@ -213,25 +217,38 @@ const onToggle = () => props.actions.toggleSelected(props.unit.id)
   }
 
   &__wood {
-    fill: #6b4a2c;
-  }
-
-  &__pole {
-    fill: none;
-    stroke: #8a6a48;
-    stroke-width: 2;
+    --fill: #6b4a2c;
   }
 
   &__pale {
-    fill: #ece8e1;
+    --fill: #ece8e1;
   }
 
   &__skin {
-    fill: #d8b18c;
+    --fill: #d8b18c;
   }
 
   &__hair {
-    fill: #1b1b22;
+    --fill: #1b1b22;
+  }
+
+  &__fang {
+    --fill: #f6f3ea;
+  }
+
+  // тени граней объемной модели: свет сверху и спереди, зад темнее всего
+  &__face {
+    &--top {
+      fill: color-mix(in srgb, var(--fill) 80%, #fff);
+    }
+
+    &--side {
+      fill: color-mix(in srgb, var(--fill) 78%, #000);
+    }
+
+    &--back {
+      fill: color-mix(in srgb, var(--fill) 60%, #000);
+    }
   }
 
   &__lining {
