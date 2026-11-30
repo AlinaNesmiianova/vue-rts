@@ -1,6 +1,13 @@
 <template>
   <!-- маршрут и будущие точки видны только у выбранного персонажа -->
   <template v-if="selected">
+    <!-- стрелка на земле: в какую из 8 сторон смотрит персонаж -->
+    <polygon
+      v-if="arrow"
+      :points="arrow"
+      class="map-unit__facing"
+    />
+
     <polyline
       v-if="route"
       :points="route"
@@ -71,6 +78,7 @@ import { useStore } from 'vuex'
 import { shipPoints, UNIT_TYPES } from '@/game/entities'
 import { ORDER_TYPES } from '@/game/events'
 import { colorOf } from '@/game/groups'
+import { DEFAULT_FACING, facingOf, facingTowards, facingVector } from '@/game/facing'
 import { FIGURES, toPoints, UPRIGHT } from '@/game/visuals'
 
 const FINISH_SIZE = 0.5
@@ -104,6 +112,26 @@ const enemy = computed(() => findEntity(props.unit.attackTargetId))
 const facing = computed(() => {
   const direction = enemy.value ? Math.sign(enemy.value.x - enemy.value.y - (props.unit.x - props.unit.y)) || 1 : lastDirection.value
   return direction < 0 ? 'scale(-1 1)' : ''
+})
+
+// сторона из 8: на цель атаки, иначе куда шел последний раз
+// мелкие сдвиги (расталкивание соседей) направление не меняют
+const MIN_STEP = 0.005
+const lastFacing = ref(DEFAULT_FACING)
+watch(() => [props.unit.x, props.unit.y], ([x, y], [px, py]) => {
+  if (Math.hypot(x - px, y - py) < MIN_STEP) return
+  lastFacing.value = facingOf(x - px, y - py) ?? lastFacing.value
+})
+const facing8 = computed(() => (enemy.value && facingTowards(props.unit, enemy.value)) || lastFacing.value)
+
+// стрелка-шеврон у ног: острие впереди на краю круга персонажа
+const arrow = computed(() => {
+  if (hull.value) return null
+  const radius = type.value.size / 2 + 0.15
+  const forward = facingVector(facing8.value)
+  const right = { x: -forward.y, y: forward.x }
+  const at = (f, s) => ({ x: props.unit.x + forward.x * f + right.x * s, y: props.unit.y + forward.y * f + right.y * s })
+  return toPoints([at(radius + 0.3, 0), at(radius, 0.22), at(radius + 0.08, 0), at(radius, -0.22)])
 })
 
 // попадание: здоровье упало - короткая вспышка
@@ -233,6 +261,13 @@ const onToggle = () => props.actions.toggleSelected(props.unit.id)
     &--hit {
       filter: brightness(2.4);
     }
+  }
+
+  &__facing {
+    fill: #fff;
+    stroke: rgba(0, 0, 0, 0.6);
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
   }
 
   &__route,
