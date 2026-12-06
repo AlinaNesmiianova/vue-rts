@@ -6,7 +6,7 @@ import { containsPoint, createSquareMap } from '../game/map.js'
 import {
   BUILDING_TYPES, canAttack, createBuilding, createUnit,
   isBuilding, isBuilt, isGatherer, isResource, isUnit,
-  typeOf, UNIT_TYPES,
+  syncNextId, typeOf, UNIT_TYPES,
 } from '../game/entities.js'
 import { addOrders, ORDER_TYPES } from '../game/events.js'
 import { advanceFrame } from '../game/frame.js'
@@ -14,6 +14,7 @@ import { exchange } from '../game/market.js'
 import { acceptsAlliance, cancelAlliedAttacks, councilMembers, findLeader } from '../game/diplomacy.js'
 import { areAllied, createGroup, isRival, RELATIONS, setRelation } from '../game/groups.js'
 import { canAfford, createStock, spendResources } from '../game/resources.js'
+import { readSave, readSummaries, writeSave } from '../game/saves.js'
 import { createBase, createBattle, DEFAULT_GROUP_COUNT, planAttacks } from '../game/scenarios.js'
 import { getGameResult, remainingGroups } from '../game/result.js'
 import { canPlaceBuilding, placementTypeOf, shipyardDirection, snapToGrid } from '../game/placement.js'
@@ -60,6 +61,8 @@ export const MUTATIONS = {
   ADD_GROUP: 'ADD_GROUP',
   SPEND_RESOURCES: 'SPEND_RESOURCES',
   SET_STOCK: 'SET_STOCK',
+  LOAD_GAME: 'LOAD_GAME',
+  SET_SAVES: 'SET_SAVES',
   SET_DIPLOMACY: 'SET_DIPLOMACY',
   SET_DIPLOMACY_NOTICE: 'SET_DIPLOMACY_NOTICE',
 }
@@ -109,6 +112,8 @@ export default {
     viewport: { width: 0, height: 0 },
     placement: null,
     buildGroupId: 'group1',
+    // сводка по слотам сохранений, null - слот пустой
+    saves: readSummaries(),
   }),
   getters: {
     getMap: (state) => state.map,
@@ -234,6 +239,20 @@ export default {
         if (group.id !== groupId) return group
         return { ...group, resources: stock }
       })
+    },
+    // загруженная партия встает на паузу; маршруты персонажи проложат заново в первом кадре
+    [MUTATIONS.LOAD_GAME]: (state, save) => {
+      Object.assign(state, save, {
+        phase: save.phase === PHASES.RUNNING ? PHASES.PAUSED : save.phase,
+        selectedIds: [],
+        placement: null,
+      })
+      state.entities.filter(isUnit).forEach((unit) => {
+        unit.activeEventId = null
+      })
+    },
+    [MUTATIONS.SET_SAVES]: (state, saves) => {
+      state.saves = saves
     },
     [MUTATIONS.SET_DIPLOMACY]: (state, { relations, council, events, nextEventId, unitIds }) => {
       Object.assign(state, { relations, council, events, nextEventId, diplomacyNotice: '' })
@@ -468,6 +487,17 @@ export default {
       const group = state.groups.find((item) => item.id === market.groupId)
       const stock = group && exchange(group.resources, give, get, amount)
       if (stock) commit(MUTATIONS.SET_STOCK, { groupId: group.id, stock })
+    },
+    saveGame: ({ commit, state }, slot) => {
+      writeSave(slot, state)
+      commit(MUTATIONS.SET_SAVES, readSummaries())
+    },
+    // новые объекты после загрузки получают id больше загруженных, чтобы не было повторов
+    loadGame: ({ commit }, slot) => {
+      const save = readSave(slot)
+      if (!save) return
+      syncNextId(save.entities)
+      commit(MUTATIONS.LOAD_GAME, save)
     },
     placeBuilding: ({ commit, state, getters }, { keep = false } = {}) => {
       if (state.phase === PHASES.FINISHED || !getters.isPlacementValid) return

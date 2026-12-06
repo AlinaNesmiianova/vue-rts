@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createBuilding, createUnit, typeOf, UNIT_TYPES } from './entities.js'
-import { addOrders, ORDER_TYPES } from './events.js'
-import { advanceFrame } from './frame.js'
-import { createSquareMap } from './map.js'
-import { canPlaceUnit } from './placement.js'
+import { createBuilding, createUnit, typeOf, UNIT_TYPES } from '../src/game/entities.js'
+import { addOrders, ORDER_TYPES } from '../src/game/events.js'
+import { advanceFrame } from '../src/game/frame.js'
+import { createSquareMap } from '../src/game/map.js'
+import { canPlaceUnit } from '../src/game/placement.js'
 
 const move = (x, y) => ({ type: ORDER_TYPES.MOVE, target: { x, y } })
 // время, за которое быстрый проходит 3 клетки: расстояния в тестах не зависят от его скорости

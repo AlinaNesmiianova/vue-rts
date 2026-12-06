@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { FACINGS } from './facing.js'
-import { renderModel } from './model3d.js'
-import { MODELS } from './visuals.js'
+import { FACINGS } from '../src/game/facing.js'
+import { renderModel } from '../src/game/model3d.js'
+import { MODELS } from '../src/game/visuals.js'
 
 const block = { part: 'body', f: [-0.2, 0.2], s: [-0.2, 0.2], z: [0, 1], bevel: 0.05 }
 const kindsOf = (model, facing) => new Set(renderModel(model, facing).map((face) => face.kind))

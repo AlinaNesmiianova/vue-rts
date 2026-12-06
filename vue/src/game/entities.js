@@ -116,6 +116,11 @@ export const createResource = (type, x, y) => ({
   amount: RESOURCE_TYPES[type].amount,
 })
 
+// после загрузки сохранения новые id должны идти дальше загруженных
+export const syncNextId = (entities) => {
+  nextId = Math.max(nextId, ...entities.map((entity) => entity.id + 1))
+}
+
 // корпус вписан в круг, который используется при проверке столкновений
 export const shipPoints = (x, y, size) => [
   [0.5, 0], [0.25, 0.3], [-0.35, 0.3], [-0.45, 0], [-0.35, -0.3], [0.25, -0.3],
