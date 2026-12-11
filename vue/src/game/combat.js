@@ -1,4 +1,6 @@
-import { canAttack, isBuilding, isUnit, stepToTarget, typeOf } from './entities.js'
+import {
+  canAttack, isBuilding, isObstacle, isResource, isUnit, stepToTarget, typeOf,
+} from './entities.js'
 import { advanceUnit, routeUnit } from './pathfinding.js'
 
 // ближняя атака: расстояние от края объекта, а не от его центра
@@ -16,7 +18,7 @@ export const distanceToTarget = (unit, target) => {
 }
 
 // шаг симуляции: движение и атака зависят от dt, а не от частоты кадров
-export const advanceBattle = (entities, dt, map) => {
+export const advanceBattle = (entities, dt, map, gatheringIds, relations = []) => {
   const byId = new Map(entities.map((entity) => [entity.id, entity]))
 
   entities.filter(isUnit).forEach((unit) => {
@@ -24,13 +26,14 @@ export const advanceBattle = (entities, dt, map) => {
 
     // свободное перемещение без приказа атаковать
     if (unit.attackTargetId === null) {
+      if (gatheringIds?.has(unit.id)) return // маршрут добычи зависит от запаса и груза
       if (map) unit.remainingTime = advanceUnit(map, entities, unit, dt)
       else if (unit.target) Object.assign(unit, stepToTarget(unit, dt))
       return
     }
 
     const enemy = byId.get(unit.attackTargetId)
-    if (!canAttack(unit, enemy)) {
+    if (!canAttack(unit, enemy, relations)) {
       unit.attackTargetId = null
       unit.attackCooldown = 0
       return
@@ -51,7 +54,7 @@ export const advanceBattle = (entities, dt, map) => {
         const moved = !unit.routeGoal || Math.hypot(unit.routeGoal.x - enemy.x, unit.routeGoal.y - enemy.y) > 0.5
         if ((moved || !unit.target) && !unit.repathDelay) {
           // для атаки достаточно любой свободной точки в радиусе удара
-          routeUnit(map, entities.filter((entity) => entity.hp > 0), unit, enemy, [],
+          routeUnit(map, entities.filter(isObstacle), unit, enemy, [],
             (point) => distanceToTarget(point, enemy) <= contactDistance + 1e-6)
           // у каждого своя добавка к паузе, чтобы бойцы не считали путь все в один кадр
           unit.repathDelay = 0.5 + (unit.id % 7) * 0.03
@@ -83,8 +86,11 @@ export const advanceBattle = (entities, dt, map) => {
     }
   })
 
-  // удаляем уничтоженные объекты и отменяем приказы на исчезнувшие цели
-  const alive = entities.filter((entity) => entity.hp > 0)
+  // удаляем уничтоженные объекты и выработанные ресурсы, отменяем приказы на исчезнувшие цели
+  const alive = entities.filter((entity) => {
+    if (isResource(entity)) return entity.amount > 0
+    return entity.hp > 0
+  })
   const aliveIds = new Set(alive.map((entity) => entity.id))
   alive.filter(isUnit).forEach((unit) => {
     if (unit.attackTargetId !== null && !aliveIds.has(unit.attackTargetId)) {

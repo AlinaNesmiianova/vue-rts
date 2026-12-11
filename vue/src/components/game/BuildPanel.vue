@@ -14,6 +14,17 @@
       >{{ group.name }}</option>
     </select>
 
+    <!-- запас выбранного клана: на него строят и меняют на рынке -->
+    <div class="build-panel__stock">
+      <span
+        v-for="row in stock"
+        :key="row.key"
+        class="build-panel__resource"
+        :class="row.classes"
+        :title="row.name"
+      >{{ row.amount }}</span>
+    </div>
+
     <!-- кнопки по разделам: здания и лодки; повторное нажатие отменяет стройку -->
     <template v-for="section in sections" :key="section.title">
       <div class="build-panel__title">{{ section.title }}</div>
@@ -24,7 +35,7 @@
         class="build-panel__item"
         :class="item.classes"
         :style="item.style"
-        :disabled="finished"
+        :disabled="item.disabled"
         @click="onBuildClick(item.key)"
       >
         <!-- значок цвета выбранного клана: кубик здания или корпус лодки -->
@@ -42,6 +53,12 @@
         </svg>
         <span class="build-panel__name">{{ item.name }}</span>
         <span class="build-panel__size">{{ item.size }}</span>
+        <span class="build-panel__cost">
+          <span
+            v-for="cost in item.cost"
+            :key="cost.type"
+          >{{ cost.label }}</span>
+        </span>
       </button>
     </template>
 
@@ -57,6 +74,7 @@ import { computed } from 'vue'
 import { useStore } from 'vuex'
 import { BUILDING_TYPES, UNIT_TYPES } from '@/game/entities'
 import { colorOf } from '@/game/groups'
+import { costRows, stockRows } from '@/game/resources'
 import { PHASES } from '@/store/game'
 
 const props = defineProps({
@@ -69,12 +87,18 @@ const buildGroupId = computed(() => store.state.game.buildGroupId)
 const buildGroup = computed(() => store.getters['game/getGroup'](buildGroupId.value))
 const finished = computed(() => store.state.game.phase === PHASES.FINISHED)
 const placement = computed(() => store.getters['game/getPlacement'])
+const stock = computed(() => stockRows(buildGroup.value?.resources).map((row) => ({
+  ...row,
+  classes: `build-panel__resource--${row.key}`,
+})))
 
 const toItem = (key, type) => ({
   key,
   name: type.name,
   ship: !!type.ship,
-  size: type.ship ? type.size : `${type.size}×${type.size}`,
+  size: `Размер ${type.ship ? type.size : `${type.size}×${type.size}`}`,
+  cost: costRows(type.cost),
+  disabled: finished.value || !store.getters['game/canAfford'](type.cost, buildGroupId.value),
   classes: { 'build-panel__item--active': placement.value?.type === key },
   style: { '--color': colorOf(buildGroup.value) },
 })
@@ -114,11 +138,24 @@ const onBuildClick = (key) => props.actions.startPlacement(key)
     @include ui.button;
   }
 
+  &__stock {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 6px;
+    font-size: 12px;
+  }
+
+  // название ресурса во всплывающей подсказке, на панели только точка и число
+  &__resource {
+    @include ui.resource-dot;
+  }
+
   &__item {
     @include ui.button;
-    display: flex;
-    align-items: center;
-    gap: 6px;
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr);
+    align-items: start;
+    gap: 3px 6px;
     text-align: left;
 
     &--active {
@@ -128,7 +165,8 @@ const onBuildClick = (key) => props.actions.startPlacement(key)
   }
 
   &__icon {
-    flex-shrink: 0;
+    grid-row: 1;
+    grid-column: 1;
     width: 16px;
     height: 16px;
 
@@ -151,12 +189,32 @@ const onBuildClick = (key) => props.actions.startPlacement(key)
   }
 
   &__name {
-    flex: 1;
+    grid-row: 1;
+    grid-column: 2;
+    min-width: 0;
+    line-height: 1.25;
   }
 
   &__size {
+    grid-row: 2;
+    grid-column: 2;
     color: ui.$muted;
-    font-size: 12px;
+    font-size: 10px;
+    white-space: nowrap;
+  }
+
+  &__cost {
+    display: flex;
+    grid-row: 3;
+    grid-column: 2;
+    flex-direction: column;
+    gap: 1px;
+    color: ui.$muted;
+    font-size: 10px;
+
+    span {
+      white-space: nowrap;
+    }
   }
 
   &__hint {

@@ -41,8 +41,33 @@
         >
           <i class="game-page__dot" :style="row.dotStyle"></i>
           <span>{{ row.name }}</span>
+          <span v-if="row.leader" class="game-page__leader">♛ {{ row.leader }}</span>
           <span class="game-page__count">{{ row.units }} бойц. · {{ row.buildings }} зд.</span>
         </div>
+      </div>
+      <DiplomacyPanel :actions="actions" />
+
+      <div class="game-page__divider"></div>
+      <div class="game-page__title">Сохранения</div>
+      <!-- слот: во сколько сохранили и сколько к тому времени шел бой; загрузка ставит партию на паузу -->
+      <div
+        v-for="slot in saveRows"
+        :key="slot.index"
+        class="game-page__save"
+      >
+        <span class="game-page__save-label">{{ slot.label }}</span>
+        <button
+          type="button"
+          class="game-page__slot"
+          :disabled="finished"
+          @click="saveGame(slot.index)"
+        >Сохр.</button>
+        <button
+          type="button"
+          class="game-page__slot"
+          :disabled="slot.empty"
+          @click="loadGame(slot.index)"
+        >Загр.</button>
       </div>
     </div>
 
@@ -72,11 +97,12 @@
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useStore } from 'vuex'
 import BuildPanel from '@/components/game/BuildPanel.vue'
+import DiplomacyPanel from '@/components/game/DiplomacyPanel.vue'
 import GameField from '@/components/game/GameField.vue'
 import MiniMap from '@/components/game/MiniMap.vue'
 import SelectionPanel from '@/components/game/SelectionPanel.vue'
 import { PHASES } from '@/store/game'
-import { isBuilding, isUnit } from '@/game/entities'
+import { isBuilding, isUnit, typeOf } from '@/game/entities'
 import { useGameEvents } from '@/composables/useGameEvents'
 
 const PHASE_LABELS = {
@@ -102,27 +128,46 @@ const winnerDotStyle = computed(() => ({ background: winner.value?.color }))
 // строка группы: сколько осталось бойцов и зданий, выбыла ли группа
 const groupRows = computed(() => groups.value.map((group) => {
   const entities = store.state.game.entities.filter((entity) => entity.groupId === group.id)
+  const leader = store.getters['game/getGroupLeader'](group.id)
   return {
     id: group.id,
     name: group.name,
     dotStyle: { background: group.color },
     units: entities.filter(isUnit).length,
     buildings: entities.filter(isBuilding).length,
+    leader: leader ? typeOf(leader).name : '',
     classes: { 'game-page__group--eliminated': !entities.length },
   }
 }))
 
 const phaseLabel = computed(() => PHASE_LABELS[phase.value])
 const pauseLabel = computed(() => PAUSE_LABELS[phase.value] ?? 'Запустить')
-const timeLabel = computed(() => {
-  const time = Math.floor(store.state.game.elapsedSeconds)
+// секунды боя -> м:сс
+const toClock = (seconds) => {
+  const time = Math.floor(seconds)
   return `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`
+}
+const timeLabel = computed(() => toClock(store.state.game.elapsedSeconds))
+
+// время сохранения: только часы и минуты
+const toTime = (timestamp) => new Date(timestamp).toLocaleTimeString('ru', {
+  hour: '2-digit',
+  minute: '2-digit',
 })
+const saveRows = computed(() => store.state.game.saves.map((save, index) => ({
+  index,
+  empty: !save,
+  label: save
+    ? `${index + 1}. ${toTime(save.savedAt)} · ${toClock(save.elapsedSeconds)}`
+    : `${index + 1}. пусто`,
+})))
 
 // заново - новая партия с тем же числом кланов
 const restart = () => store.dispatch('game/newGame')
 const togglePause = () => store.dispatch('game/togglePause')
 const addGroup = () => store.dispatch('game/addGroup')
+const saveGame = (slot) => store.dispatch('game/saveGame', slot)
+const loadGame = (slot) => store.dispatch('game/loadGame', slot)
 
 // пробел - пауза, но не когда фокус на кнопке или списке
 const onKeydown = (event) => {
@@ -241,11 +286,17 @@ $minimap-width: 168px;
     align-items: center;
     gap: 6px;
     padding: 2px 0;
+    flex-wrap: wrap;
 
     &--eliminated {
       opacity: 0.4;
       text-decoration: line-through;
     }
+  }
+
+  &__leader {
+    font-size: 11px;
+    color: #f0c67b;
   }
 
   &__dot {
@@ -255,6 +306,24 @@ $minimap-width: 168px;
     height: 11px;
     border: 1px solid rgba(0, 0, 0, 0.6);
     border-radius: 50%;
+  }
+
+  &__save {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 0;
+  }
+
+  &__save-label {
+    flex: 1;
+    color: ui.$muted;
+    font-size: 11px;
+  }
+
+  &__slot {
+    padding: 2px 6px;
+    font-size: 11px;
   }
 
   &__count {
