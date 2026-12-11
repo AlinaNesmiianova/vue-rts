@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createStore } from 'vuex'
-import { useGameEvents } from '../composables/useGameEvents.js'
-import game, { MUTATIONS, PHASES } from '../store/game.js'
-import { createBuilding, createUnit, isUnit, typeOf, UNIT_TYPES, BUILDING_TYPES } from './entities.js'
-import { worldToScreen } from './camera.js'
-import { canPlaceUnit } from './placement.js'
+import { useGameEvents } from '../src/composables/useGameEvents.js'
+import game, { MUTATIONS, PHASES } from '../src/store/game.js'
+import {
+  createBuilding, createUnit, isUnit, typeOf, UNIT_TYPES, BUILDING_TYPES,
+} from '../src/game/entities.js'
+import { worldToScreen } from '../src/game/camera.js'
+import { canPlaceUnit } from '../src/game/placement.js'
 
 const createTestStore = (groupCount = 2) => {
   const state = game.state()

@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { advanceBattle } from './combat.js'
-import { BUILDING_TYPES, createBuilding, createUnit, entityAtPoint, UNIT_TYPES } from './entities.js'
+import { advanceBattle } from '../src/game/combat.js'
+import {
+  BUILDING_TYPES, createBuilding, createUnit, entityAtPoint, UNIT_TYPES,
+} from '../src/game/entities.js'
 
 const attack = (attacker, defender) => {
   attacker.attackTargetId = defender.id

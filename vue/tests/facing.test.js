@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { facingOf, facingTowards, facingVector, FACINGS } from './facing.js'
+import { facingOf, facingTowards, facingVector, FACINGS } from '../src/game/facing.js'
 
 test('8 сторон по смещению в мире: север - вверх по экрану', () => {
   // вверх по экрану - уменьшение x и y мира, вправо - рост x и уменьшение y

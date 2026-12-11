@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createUnit, createBuilding, canAttack, isUnit, typeOf } from './entities.js'
-import { createGroup, createGroups, colorOf } from './groups.js'
-import { createBattle } from './scenarios.js'
-import { getGameResult, remainingGroups } from './result.js'
-import { advanceFrame } from './frame.js'
-import { createSquareMap } from './map.js'
-import { canPlaceBuilding, canPlaceUnit } from './placement.js'
+import { createUnit, createBuilding, canAttack, isUnit, typeOf } from '../src/game/entities.js'
+import { createGroup, createGroups, colorOf } from '../src/game/groups.js'
+import { createBattle } from '../src/game/scenarios.js'
+import { getGameResult, remainingGroups } from '../src/game/result.js'
+import { advanceFrame } from '../src/game/frame.js'
+import { createSquareMap } from '../src/game/map.js'
+import { canPlaceBuilding, canPlaceUnit } from '../src/game/placement.js'
 
 test('группы независимы, новые группы можно создавать без изменения логики боя', () => {
   const groups = createGroups(7)
