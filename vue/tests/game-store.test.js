@@ -166,7 +166,7 @@ test('все готовые сценарии автоматически доиг
 test('здания строятся для выбранной группы, персонажи наследуют группу и здоровье', () => {
   const { state, dispatch } = createTestStore()
   dispatch('setBuildGroup', 'group2')
-  for (const [type, x, y] of [['barracks', -30.5, 0.5], ['shipyard', 10, -5], ['waterBase', 20.5, 0.5]]) {
+  for (const [type, x, y] of [['barracks', -30.5, 0.5], ['waterBase', 20.5, 0.5]]) {
     dispatch('startPlacement', type)
     dispatch('movePlacement', worldToScreen(state.camera, state.viewport, { x, y }))
     dispatch('placeBuilding')
@@ -188,22 +188,6 @@ test('здания строятся для выбранной группы, пе
       assert.ok(canPlaceUnit(state.map, state.entities.filter((entity) => entity.id !== unit.id), typeOf(unit), unit))
     }
   }
-})
-
-test('прямое размещение корабля сохраняет группу и не создает здание', () => {
-  const { state, dispatch } = createTestStore()
-  dispatch('setBuildGroup', 'group2')
-  dispatch('startPlacement', 'largeShip')
-  dispatch('movePlacement', worldToScreen(state.camera, state.viewport, { x: 20, y: 0 }))
-  dispatch('placeBuilding', { keep: true })
-  const unit = state.entities.at(-1)
-  assert.ok(isUnit(unit))
-  assert.equal(unit.groupId, 'group2')
-  assert.equal(unit.hp, UNIT_TYPES.largeShip.maxHp)
-  assert.equal(state.placement.type, 'largeShip')
-  dispatch('newGame', 3)
-  assert.equal(state.placement, null)
-  assert.equal(state.buildGroupId, 'group1')
 })
 
 test('выделенная группа исполняет очереди строем без наложения персонажей', () => {

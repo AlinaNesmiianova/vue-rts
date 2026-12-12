@@ -25,7 +25,7 @@
       >{{ row.amount }}</span>
     </div>
 
-    <!-- кнопки по разделам: здания и лодки; повторное нажатие отменяет стройку -->
+    <!-- кнопки по разделам; повторное нажатие отменяет стройку -->
     <template v-for="section in sections" :key="section.title">
       <div class="build-panel__title">{{ section.title }}</div>
       <button
@@ -72,7 +72,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useStore } from 'vuex'
-import { BUILDING_TYPES, UNIT_TYPES } from '@/game/entities'
+import { BUILDING_TYPES } from '@/game/entities'
 import { colorOf } from '@/game/groups'
 import { costRows, stockRows } from '@/game/resources'
 import { PHASES } from '@/store/game'
@@ -107,10 +107,6 @@ const sections = computed(() => [
   {
     title: 'Здания',
     items: Object.entries(BUILDING_TYPES).map(([key, type]) => toItem(key, type)),
-  },
-  {
-    title: 'Лодки',
-    items: Object.entries(UNIT_TYPES).filter(([, type]) => type.ship).map(([key, type]) => toItem(key, type)),
   },
 ])
 
