@@ -3,7 +3,7 @@
 export const MARKET_FEE = 0.2 // рынок забирает 20% сделки
 
 // цена единицы в дереве: редкие ресурсы дороже
-export const PRICES = { wood: 1, stone: 1, ore: 2, gold: 4 }
+export const PRICES = { wood: 1, stone: 1, game: 2, blood: 4 }
 
 // сколько получим за amount ресурса give, если меняем на get; дробное округляем вниз
 export const tradeResult = (give, get, amount) =>

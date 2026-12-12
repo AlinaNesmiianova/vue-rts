@@ -68,24 +68,8 @@ const onToggle = () => props.actions.toggleSelected(props.resource.id)
     vector-effect: non-scaling-stroke;
   }
 
-  &__ore {
-    fill: #c0704a;
-  }
-
-  // золото поблескивает
-  &__gold {
-    fill: #ffd35a;
-    animation: glint 2.5s ease-in-out infinite alternate;
-  }
-}
-
-@keyframes glint {
-  from {
-    opacity: 0.6;
-  }
-
-  to {
-    opacity: 1;
+  &__game {
+    fill: #8a6040;
   }
 }
 </style>

@@ -15,13 +15,13 @@ const BASE_RESOURCES = [
   { type: 'wood', along: 7, across: -5 },
   { type: 'wood', along: 8, across: 0 },
   { type: 'stone', along: 7, across: 5 },
-  { type: 'ore', along: 11, across: -3 },
-  { type: 'gold', along: 11, across: 3 },
+  { type: 'game', along: 11, across: -3 },
+  { type: 'blood', along: 11, across: 3 },
 ]
 // ничьи ресурсы в середине карты, за них можно побороться
 const CENTER_RESOURCES = [
-  { type: 'gold', x: 0, y: -4 },
-  { type: 'ore', x: -4, y: 2 },
+  { type: 'blood', x: 0, y: -4 },
+  { type: 'game', x: -4, y: 2 },
   { type: 'stone', x: 3, y: 4 },
 ]
 
