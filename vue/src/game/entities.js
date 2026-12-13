@@ -18,12 +18,14 @@ export const UNIT_TYPES = {
   fast: {
     name: 'Вампир', maxHp: 75, attack: 11, attackSpeed: 2,
     speed: 7, size: 0.8, color: '#b8432f', terrain: TERRAIN_TYPES.LAND,
+    gatherRate: 2, carryCapacity: 10, gathers: ['blood'], // крадет кровь из больницы
     cost: { blood: 5 },
   },
   worker: {
     name: 'Простой смертный', maxHp: 50, attack: 4, attackSpeed: 1,
     speed: 2.5, size: 0.8, color: '#b58a54', terrain: TERRAIN_TYPES.LAND,
     gatherRate: 1, carryCapacity: 10, // единиц ресурса в секунду и за одну ходку
+    gathers: ['wood', 'stone', 'game'], // кровь смертным не дают
     cost: { game: 3 },
   },
   swimmer: {
@@ -45,7 +47,8 @@ export const BUILDING_TYPES = {
   },
   house: {
     name: 'Хижина', maxHp: 160, size: 2, height: 1,
-    buildTime: 2, color: '#8a6d4b', cost: { wood: 15 },
+    buildTime: 2, color: '#8a6d4b', spawns: 'worker',
+    cost: { wood: 15 },
   },
   storage: {
     name: 'Амбар', maxHp: 200, size: 3, height: 1.2,
@@ -53,7 +56,7 @@ export const BUILDING_TYPES = {
     cost: { wood: 20, stone: 10 },
   },
   market: {
-    name: 'Рынок', maxHp: 200, size: 3, height: 0.4,
+    name: 'Лавка в Форксе', maxHp: 200, size: 3, height: 0.4,
     buildTime: 4, color: '#9a6a4a', market: true,
     cost: { wood: 25, stone: 10 },
   },
@@ -64,7 +67,7 @@ export const BUILDING_TYPES = {
   },
   castle: {
     name: 'Особняк', maxHp: 400, size: 4, height: 2.4,
-    buildTime: 5, color: '#7d7f86', spawns: ['fast', 'worker'], stores: true,
+    buildTime: 5, color: '#7d7f86', spawns: 'fast', stores: true,
     cost: { wood: 40, stone: 20, blood: 10 },
   },
   waterBase: {
@@ -121,6 +124,10 @@ export const isBuilding = (entity) => entity.kind === KINDS.BUILDING
 export const isResource = (entity) => entity.kind === KINDS.RESOURCE
 
 export const isGatherer = (entity) => isUnit(entity) && typeOf(entity).gatherRate > 0
+
+// что может добывать: смертные - лес, камень и дичь, вампиры - только кровь
+export const canGather = (unit, resource) =>
+  isGatherer(unit) && typeOf(unit).gathers.includes(resource.type)
 
 // мешает пройти: живой персонаж или здание, а также ресурс, пока он не выработан
 export const isObstacle = (entity) => isResource(entity) ? entity.amount > 0 : entity.hp > 0

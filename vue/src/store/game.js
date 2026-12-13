@@ -4,8 +4,8 @@
 import { cameraMatrix, createCamera, panCamera, screenToWorld, worldToScreen, zoomCamera } from '../game/camera.js'
 import { containsPoint, createSquareMap } from '../game/map.js'
 import {
-  BUILDING_TYPES, canAttack, createBuilding, createUnit,
-  isBuilding, isBuilt, isGatherer, isResource, isUnit,
+  BUILDING_TYPES, canAttack, canGather, createBuilding, createUnit,
+  isBuilding, isBuilt, isResource, isUnit,
   syncNextId, typeOf, UNIT_TYPES,
 } from '../game/entities.js'
 import { addOrders, ORDER_TYPES } from '../game/events.js'
@@ -332,7 +332,7 @@ export default {
       if (!target || !isResource(target) || target.amount <= 0) return
 
       const workerIds = getters.getSelected
-        .filter(isGatherer)
+        .filter((unit) => canGather(unit, target))
         .map((worker) => worker.id)
       if (!workerIds.length) return
 
@@ -410,7 +410,9 @@ export default {
         message: `${proposer.name} объявляет войну. Цель — ${recipient.name}. Союзу конец!`,
       }
       const targets = state.entities.filter((entity) => entity.groupId === to)
-      const troops = [proposerSide.leader, ...proposerSide.members].filter((unit) => !isGatherer(unit))
+      // смертные на войну не идут, вампиры идут, хоть и умеют красть кровь
+      const troops = [proposerSide.leader, ...proposerSide.members]
+        .filter((unit) => unit.type !== 'worker')
       const orders = planAttacks(state.events, state.nextEventId, troops, targets, false, relations)
       commit(MUTATIONS.SET_DIPLOMACY, { ...orders, relations, council, unitIds: troops.map((unit) => unit.id) })
     },

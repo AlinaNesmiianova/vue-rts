@@ -84,7 +84,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useStore } from 'vuex'
 import { clamp, screenToWorld } from '@/game/camera'
 import {
-  BUILDING_TYPES, canAttack, entityAtPoint, isBuilding, isGatherer, isResource, KINDS, typeOf,
+  BUILDING_TYPES, canAttack, canGather, entityAtPoint, isBuilding, isResource, KINDS, typeOf,
 } from '@/game/entities'
 import { isClick, toRect } from '@/game/selection'
 import { buildingTop, rectOf } from '@/game/visuals'
@@ -204,7 +204,7 @@ const onRightClick = (e) => {
   const selected = store.getters['game/getSelected']
   const { shiftKey: append } = e
 
-  if (target && isResource(target) && selected.some(isGatherer)) {
+  if (target && isResource(target) && selected.some((unit) => canGather(unit, target))) {
     props.actions.gather({ targetId: target.id, append })
     return
   }
