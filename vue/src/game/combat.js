@@ -1,7 +1,9 @@
 import {
   canAttack, isBuilding, isObstacle, isResource, isUnit, stepToTarget, typeOf,
 } from './entities.js'
+import { TERRAIN_TYPES } from './map.js'
 import { advanceUnit, routeUnit } from './pathfinding.js'
+import { canUseUnitTerrain } from './placement.js'
 
 // ближняя атака: расстояние от края объекта, а не от его центра
 const ATTACK_RANGE = 0.65
@@ -15,6 +17,19 @@ export const distanceToTarget = (unit, target) => {
   }
 
   return Math.max(0, Math.hypot(unit.x - target.x, unit.y - target.y) - typeOf(target).size / 2)
+}
+
+// цель на чужой местности (сирена в реке, оборотень на берегу) достать можно только у кромки:
+// вокруг цели на расстоянии удара должна быть хоть одна точка, где атакующий может стоять
+const canReach = (map, unit, enemy, contactDistance) => {
+  const type = typeOf(unit)
+  if ((typeOf(enemy).terrain ?? TERRAIN_TYPES.LAND) === type.terrain) return true
+  const radius = typeOf(enemy).size / 2 + contactDistance - 0.05
+  const angles = Array.from({ length: 16 }, (_, index) => (index * Math.PI) / 8)
+  return angles.some((angle) => canUseUnitTerrain(map, [], type, {
+    x: enemy.x + Math.cos(angle) * radius,
+    y: enemy.y + Math.sin(angle) * radius,
+  }))
 }
 
 // шаг симуляции: движение и атака зависят от dt, а не от частоты кадров
@@ -33,14 +48,17 @@ export const advanceBattle = (entities, dt, map, gatheringIds, relations = []) =
     }
 
     const enemy = byId.get(unit.attackTargetId)
-    if (!canAttack(unit, enemy, relations)) {
-      unit.attackTargetId = null
-      unit.attackCooldown = 0
-      return
-    }
-
     const stats = typeOf(unit)
     const contactDistance = ATTACK_RANGE + stats.size / 2
+    // цель погибла, стала союзником или до нее не дотянуться - приказ снимается, персонаж останавливается
+    const unreachable = map && enemy && !canReach(map, unit, enemy, contactDistance)
+    if (!canAttack(unit, enemy, relations) || unreachable) {
+      unit.attackTargetId = null
+      unit.attackCooldown = 0
+      unit.target = null
+      unit.path = []
+      return
+    }
     const distance = distanceToTarget(unit, enemy)
 
     if (distance > contactDistance) {

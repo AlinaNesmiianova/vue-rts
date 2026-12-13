@@ -101,8 +101,8 @@ export const advanceFrame = (entities, events, dt, map, relations = []) => {
     }
 
     if (event.type === ORDER_TYPES.ATTACK) {
-      // Атака завершается, когда цель погибла или перестала быть доступна.
-      if (!canAttack(unit, byId.get(event.targetId), relations)) {
+      // Атака завершается, когда цель погибла, перестала быть доступна или до нее не дотянуться.
+      if (!canAttack(unit, byId.get(event.targetId), relations) || unit.attackTargetId === null) {
         finish(event)
         activate(unit)
       }
