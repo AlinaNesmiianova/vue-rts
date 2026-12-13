@@ -22,9 +22,10 @@
       <div v-else class="selection-panel__details">
         <span>Здоровье: <strong>{{ entity.hp }} / {{ type.maxHp }}</strong></span>
         <template v-if="entityIsUnit">
-          <span>Сила: <strong>{{ type.attack }}</strong></span>
+          <span>Бой: <strong>{{ combatName }}</strong></span>
+          <span>{{ type.melee.name }}: <strong>{{ type.melee.attack }}, {{ type.melee.attackSpeed }} уд/с</strong></span>
+          <span>{{ type.ranged.name }}: <strong>{{ type.ranged.attack }}, {{ type.ranged.attackSpeed }} уд/с, {{ type.ranged.range }} кл</strong></span>
           <span>Ходьба: <strong>{{ type.speed }} кл/с</strong></span>
-          <span>Атака: <strong>{{ type.attackSpeed }} уд/с</strong></span>
         </template>
         <template v-if="canGather">
           <span>Добыча: <strong>{{ type.gatherRate }} ед/с</strong></span>
@@ -112,7 +113,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useStore } from 'vuex'
-import { isBuilt, isGatherer, isResource, isUnit, typeOf, UNIT_TYPES } from '@/game/entities'
+import { COMBAT_TYPES, isBuilt, isGatherer, isResource, isUnit, typeOf, UNIT_TYPES } from '@/game/entities'
 import { ORDER_TYPES } from '@/game/events'
 import { areAllied } from '@/game/groups'
 import { costLabel, RESOURCES, stockRows } from '@/game/resources'
@@ -146,6 +147,8 @@ const orders = computed(() => (entity.value ? store.getters['game/getUnitEvents'
 const finished = computed(() => store.state.game.phase === PHASES.FINISHED)
 const canSelfDestruct = computed(() => entityIsUnit.value && !finished.value)
 const cell = computed(() => `${Math.floor(entity.value.x)}, ${Math.floor(entity.value.y)}`)
+
+const combatName = computed(() => (type.value?.combat === COMBAT_TYPES.RANGED ? 'дальний' : 'ближний'))
 
 // несколько выбранных: сколько каких типов
 const selectedSummary = computed(() => {

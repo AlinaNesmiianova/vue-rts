@@ -15,7 +15,8 @@ export const findLeader = (members) => members.find((unit) => unit.type === 'fas
 export const clanStrength = (entities, groupId) => entities.reduce((strength, entity) => {
   if (entity.groupId !== groupId || !(entity.hp > 0)) return strength
   if (!isUnit(entity)) return strength + entity.hp / 4
-  const { attack, attackSpeed } = typeOf(entity)
+  const stats = typeOf(entity)
+  const { attack, attackSpeed } = stats[stats.combat] // сила по основной атаке
   return strength + entity.hp + attack * attackSpeed * 5
 }, 0)
 
