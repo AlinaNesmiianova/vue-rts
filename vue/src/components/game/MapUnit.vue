@@ -66,6 +66,10 @@
     <g v-if="isLeader" :transform="place">
       <path d="M-0.21 -1.52L-0.25 -1.77L-0.11 -1.66L0 -1.84L0.11 -1.66L0.25 -1.77L0.21 -1.52Z" class="map-unit__crown" />
     </g>
+    <!-- мешок над головой: несет добычу на склад, цвет - какой ресурс -->
+    <g v-if="cargoClass" :transform="place">
+      <rect x="-0.18" y="-2.3" width="0.36" height="0.36" rx="0.08" class="map-unit__cargo" :class="cargoClass" />
+    </g>
   </g>
 </template>
 
@@ -136,10 +140,13 @@ watch(() => props.unit.hp, (now, before) => {
   setTimeout(() => (hit.value = false), HIT_TIME)
 })
 
-// поза: идет, бьет (стоит рядом с целью) или вспыхивает от удара
+const cargoClass = computed(() => props.unit.cargo && `map-unit__cargo--${props.unit.cargo.type}`)
+const gathering = computed(() => orders.value[0]?.type === ORDER_TYPES.GATHER)
+
+// поза: идет, бьет (стоит рядом с целью или добывает) или вспыхивает от удара
 const pose = computed(() => ({
   'map-unit__pose--walk': !!props.unit.target,
-  'map-unit__pose--strike': !!enemy.value && !props.unit.target,
+  'map-unit__pose--strike': (!!enemy.value || gathering.value) && !props.unit.target,
   'map-unit__pose--hit': hit.value,
 }))
 
@@ -175,6 +182,8 @@ const onToggle = () => props.actions.toggleSelected(props.unit.id)
 </script>
 
 <style scoped lang="scss">
+@use '@/assets/game-ui' as ui;
+
 .map-unit {
   stroke: rgba(0, 0, 0, 0.6);
   cursor: pointer;
@@ -206,6 +215,16 @@ const onToggle = () => props.actions.toggleSelected(props.unit.id)
   &__crown {
     fill: #f0c67b;
     pointer-events: none;
+  }
+
+  &__cargo {
+    pointer-events: none;
+
+    @each $name, $color in ui.$resources {
+      &--#{$name} {
+        fill: $color;
+      }
+    }
   }
 
   &__dark {
