@@ -3,8 +3,7 @@
     ref="svg"
     class="game-field"
     @mousedown.left="onLeftClick"
-    @pointerdown.right.prevent="onRightClick"
-    @contextmenu.prevent
+    @contextmenu.prevent="onRightClick"
     @wheel.prevent="onWheel"
     @mousemove="onMouseMove"
     @mouseleave="onMouseLeave"
