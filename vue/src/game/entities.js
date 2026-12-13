@@ -8,28 +8,41 @@ import { areAllied } from './groups.js'
 
 export const KINDS = { UNIT: 'unit', BUILDING: 'building', RESOURCE: 'resource' }
 
-// водным типам пока заданы базовые боевые характеристики медленного персонажа
+// основной способ боя: ближний подходит вплотную, дальний стреляет издалека
+export const COMBAT_TYPES = { MELEE: 'melee', RANGED: 'ranged' }
+
+// у каждого две атаки: melee - вплотную, урон сразу; ranged - снарядом с дистанции range,
+// projectileSpeed - клеток в секунду, ignores - типы, на которых дальняя атака не действует
 export const UNIT_TYPES = {
   slow: {
-    name: 'Оборотень', maxHp: 120, attack: 18, attackSpeed: 1,
+    name: 'Оборотень', maxHp: 120, combat: COMBAT_TYPES.MELEE,
+    melee: { name: 'Когти', attack: 18, attackSpeed: 1 },
+    ranged: { name: 'Вой', attack: 2, attackSpeed: 0.5, range: 3, projectileSpeed: 6 },
     speed: 1.5, size: 0.8, color: '#3d6fb8', terrain: TERRAIN_TYPES.LAND,
     cost: { game: 5 },
   },
   fast: {
-    name: 'Вампир', maxHp: 75, attack: 11, attackSpeed: 2,
+    name: 'Вампир', maxHp: 75, combat: COMBAT_TYPES.MELEE,
+    melee: { name: 'Укус', attack: 11, attackSpeed: 2 },
+    ranged: { name: 'Внушение боли', attack: 5, attackSpeed: 1, range: 4, projectileSpeed: 10 },
     speed: 7, size: 0.8, color: '#b8432f', terrain: TERRAIN_TYPES.LAND,
     gatherRate: 2, carryCapacity: 10, gathers: ['blood'], // крадет кровь из больницы
     cost: { blood: 5 },
   },
   worker: {
-    name: 'Простой смертный', maxHp: 50, attack: 4, attackSpeed: 1,
+    name: 'Простой смертный', maxHp: 50, combat: COMBAT_TYPES.RANGED,
+    melee: { name: 'Осиновый кол', attack: 4, attackSpeed: 1 },
+    ranged: { name: 'Охотничье ружье', attack: 7, attackSpeed: 0.5, range: 5, projectileSpeed: 20 },
     speed: 2.5, size: 0.8, color: '#b58a54', terrain: TERRAIN_TYPES.LAND,
     gatherRate: 1, carryCapacity: 10, // единиц ресурса в секунду и за одну ходку
     gathers: ['wood', 'stone', 'game'], // кровь смертным не дают
     cost: { game: 3 },
   },
   swimmer: {
-    name: 'Сирена', maxHp: 120, attack: 18, attackSpeed: 1,
+    name: 'Сирена', maxHp: 120, combat: COMBAT_TYPES.RANGED,
+    melee: { name: 'Удар хвостом', attack: 14, attackSpeed: 1 },
+    // сирена глуха к чужой песне: друг с другом сирены дерутся хвостами
+    ranged: { name: 'Песня', attack: 10, attackSpeed: 1, range: 5, projectileSpeed: 8, ignores: ['swimmer'] },
     speed: 2, size: 0.8, color: '#e0c55a', terrain: TERRAIN_TYPES.WATER,
     cost: { wood: 5 },
   },
@@ -86,6 +99,7 @@ export const createUnit = (type, x, y, groupId = 'group1') => ({
   target: null, path: [], repathDelay: 0,
   attackTargetId: null, // id цели для атаки
   attackCooldown: 0, // секунды до следующего удара
+  shots: [], // снаряды дальней атаки в полете
 })
 
 export const createBuilding = (type, x, y, groupId = 'group1', direction = 'east') => ({

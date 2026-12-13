@@ -1,5 +1,5 @@
 import {
-  canAttack, isBuilding, isObstacle, isResource, isUnit, stepToTarget, typeOf,
+  canAttack, COMBAT_TYPES, isBuilding, isObstacle, isResource, isUnit, stepToTarget, typeOf,
 } from './entities.js'
 import { TERRAIN_TYPES } from './map.js'
 import { advanceUnit, routeUnit } from './pathfinding.js'
@@ -32,12 +32,42 @@ const canReach = (map, unit, enemy, contactDistance) => {
   }))
 }
 
+// дистанция ближнего удара от центра персонажа до края цели
+export const meleeReach = (unit) => ATTACK_RANGE + typeOf(unit).size / 2
+
+// чем бить: вплотную - ближней атакой, иначе основной, а если она не годится - запасной;
+// атака не годится, если не действует на цель или с дистанции удара цель не достать
+const chooseAttack = (map, unit, enemy) => {
+  const stats = typeOf(unit)
+  const melee = { ...stats.melee, reach: meleeReach(unit) }
+  const ranged = { ...stats.ranged, reach: stats.ranged.range + stats.size / 2, ranged: true }
+  const usable = [melee, ranged].filter((attack) =>
+    !attack.ignores?.includes(enemy.type) && (!map || canReach(map, unit, enemy, attack.reach)))
+  const close = usable.includes(melee) && distanceToTarget(unit, enemy) <= melee.reach + 1e-6
+  const main = stats.combat === COMBAT_TYPES.RANGED ? ranged : melee
+  if (close) return melee
+  return usable.includes(main) ? main : usable[0] ?? null
+}
+
+let nextShotId = 1
+
+// снаряды в полете: долетел - урон, цель погибла раньше - выстрел пропал
+const flyShots = (shots, byId, dt) => shots.filter((shot) => {
+  const target = byId.get(shot.targetId)
+  if (!target || target.hp <= 0) return false
+  shot.time -= dt
+  if (shot.time > 0) return true
+  target.hp = Math.max(0, target.hp - shot.damage)
+  return false
+})
+
 // шаг симуляции: движение и атака зависят от dt, а не от частоты кадров
 export const advanceBattle = (entities, dt, map, gatheringIds, relations = []) => {
   const byId = new Map(entities.map((entity) => [entity.id, entity]))
 
   entities.filter(isUnit).forEach((unit) => {
     if (unit.hp <= 0) return
+    unit.shots = flyShots(unit.shots ?? [], byId, dt)
 
     // свободное перемещение без приказа атаковать
     if (unit.attackTargetId === null) {
@@ -49,16 +79,16 @@ export const advanceBattle = (entities, dt, map, gatheringIds, relations = []) =
 
     const enemy = byId.get(unit.attackTargetId)
     const stats = typeOf(unit)
-    const contactDistance = ATTACK_RANGE + stats.size / 2
-    // цель погибла, стала союзником или до нее не дотянуться - приказ снимается, персонаж останавливается
-    const unreachable = map && enemy && !canReach(map, unit, enemy, contactDistance)
-    if (!canAttack(unit, enemy, relations) || unreachable) {
+    const attack = canAttack(unit, enemy, relations) ? chooseAttack(map, unit, enemy) : null
+    // цель погибла, стала союзником или до нее не дотянуться ни одной атакой - приказ снимается
+    if (!attack) {
       unit.attackTargetId = null
       unit.attackCooldown = 0
       unit.target = null
       unit.path = []
       return
     }
+    const contactDistance = attack.reach
     const distance = distanceToTarget(unit, enemy)
 
     if (distance > contactDistance) {
@@ -92,11 +122,17 @@ export const advanceBattle = (entities, dt, map, gatheringIds, relations = []) =
 
     unit.target = null
     unit.path = []
-    // наносим фиксированный урон не чаще, чем attackSpeed ударов в секунду
+    // наносим фиксированный урон не чаще, чем attackSpeed ударов в секунду:
+    // ближний удар - сразу, дальний - снарядом, урон придет, когда он долетит
     unit.attackCooldown -= dt
     if (unit.attackCooldown <= 0) {
-      enemy.hp = Math.max(0, enemy.hp - stats.attack)
-      unit.attackCooldown += 1 / stats.attackSpeed
+      if (attack.ranged) {
+        const time = distanceToTarget(unit, enemy) / attack.projectileSpeed
+        unit.shots.push({ id: nextShotId++, targetId: enemy.id, damage: attack.attack, time, flight: time })
+      } else {
+        enemy.hp = Math.max(0, enemy.hp - attack.attack)
+      }
+      unit.attackCooldown += 1 / attack.attackSpeed
       if (enemy.hp === 0) {
         unit.attackTargetId = null
         unit.attackCooldown = 0

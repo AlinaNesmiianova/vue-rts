@@ -9,6 +9,14 @@
       class="map-effects__strike"
     />
 
+    <!-- дальние атаки: снаряд летит от стрелка к цели, вид зависит от того, кто стреляет -->
+    <circle
+      v-for="shot in shots"
+      :key="shot.id"
+      v-bind="shot.circle"
+      class="map-effects__shot"
+    />
+
     <!-- погибшие: вспышка цвета группы, расходится и гаснет -->
     <circle
       v-for="death in deaths"
@@ -31,12 +39,21 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useStore } from 'vuex'
 import { screenToWorld } from '@/game/camera'
+import { distanceToTarget, meleeReach } from '@/game/combat'
 import { isUnit, typeOf } from '@/game/entities'
 import { colorOf } from '@/game/groups'
 import { PHASES } from '@/store/game'
 
 const EFFECT_TIME = 700 // мс, столько же длится css-анимация
 const MARKER_RADIUS = 0.7
+// снаряд по типу стрелка: r - радиус на вылете, grow - на сколько расходится к цели
+// пуля смертного не растет, вой, внушение и песня расходятся кольцом
+const SHOT_LOOKS = {
+  slow: { r: 0.15, grow: 0.3 },
+  fast: { r: 0.12, grow: 0.15 },
+  worker: { r: 0.06, grow: 0 },
+  swimmer: { r: 0.12, grow: 0.35 },
+}
 
 const store = useStore()
 const markers = ref([])
@@ -82,15 +99,37 @@ watch(entities, (now, before) => {
   })
 })
 
-// атакующий рядом с целью (уже не идет к ней) - рисуем удары
+// атакующий вплотную к цели (уже не идет к ней) - рисуем удары ближнего боя
 const strikes = computed(() => {
   const byId = new Map(entities.value.map((entity) => [entity.id, entity]))
   return entities.value
     .filter((unit) => isUnit(unit) && unit.attackTargetId !== null && !unit.target && byId.has(unit.attackTargetId))
+    .filter((unit) => distanceToTarget(unit, byId.get(unit.attackTargetId)) <= meleeReach(unit) + 1e-6)
     .map((unit) => {
       const target = byId.get(unit.attackTargetId)
       return { id: unit.id, line: { x1: unit.x, y1: unit.y, x2: target.x, y2: target.y } }
     })
+})
+
+// снаряд между стрелком и целью: progress 0 - вылетел, 1 - долетел
+const shots = computed(() => {
+  const byId = new Map(entities.value.map((entity) => [entity.id, entity]))
+  return entities.value.filter(isUnit).flatMap((unit) => (unit.shots ?? [])
+    .filter((shot) => byId.has(shot.targetId))
+    .map((shot) => {
+      const target = byId.get(shot.targetId)
+      const progress = 1 - (shot.time / shot.flight || 0)
+      const look = SHOT_LOOKS[unit.type]
+      return {
+        id: shot.id,
+        circle: {
+          cx: unit.x + (target.x - unit.x) * progress,
+          cy: unit.y + (target.y - unit.y) * progress,
+          r: look.r + look.grow * progress,
+          class: `map-effects__shot--${unit.type}`,
+        },
+      }
+    }))
 })
 
 // callbacks стора показывают маркеры приказов; при уходе с поля отписываемся
@@ -118,6 +157,31 @@ onBeforeUnmount(unsubscribe)
     stroke-dasharray: 3 12;
     vector-effect: non-scaling-stroke;
     animation: strike 0.35s linear infinite;
+  }
+
+  // снаряды: пуля - точка, остальное - кольца
+  &__shot {
+    fill: none;
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+
+    &--slow {
+      stroke: rgba(220, 220, 230, 0.35); // вой едва заметен, как и его урон
+    }
+
+    &--fast {
+      stroke: #d0313a;
+    }
+
+    &--worker {
+      fill: #2b2b2b;
+      stroke: #ffe08a;
+      stroke-width: 1;
+    }
+
+    &--swimmer {
+      stroke: #7fd8ff;
+    }
   }
 
   &__death {
