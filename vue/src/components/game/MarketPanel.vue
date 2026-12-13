@@ -51,7 +51,7 @@ const props = defineProps({
 
 const store = useStore()
 const give = ref('wood')
-const get = ref('gold')
+const get = ref('blood')
 const amount = ref(10)
 
 // платит клан хозяина рынка, в списке видно, сколько чего у него есть

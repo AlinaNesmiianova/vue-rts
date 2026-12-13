@@ -385,7 +385,7 @@ export const buildingTop = (building, h) => ((building.progress ?? 1) < 1 ? h * 
 
 // --- объекты ресурсов ---
 
-// вид объекта: символы из MapGround (ель, камень) и блестки руды/золота, все в единицах UPRIGHT
+// вид объекта: символы из MapGround (ель, камень, больница) и олени, все в единицах UPRIGHT
 const tree = (x, scale) => ({
   href: '#spruce',
   transform: `translate(${x} 0) scale(${scale})`,
@@ -398,14 +398,12 @@ const veins = (part, points) => points.map(([cx, cy]) => ({ part, cx, cy, r: 0.1
 const RESOURCE_LOOKS = {
   wood: { items: [tree(-0.7, 0.9), tree(0.6, 0.8), tree(0, 1.15)] },
   stone: { items: [rock(-0.6, 0, 2.4), rock(0.6, 0.1, 2), rock(0, 0.3, 3)] },
-  ore: {
-    items: [rock(-0.4, 0, 2.4), rock(0.4, 0.2, 2.6)],
-    veins: veins('ore', [[-0.5, -0.3], [0.3, -0.25], [0.6, -0.1]]),
+  // дичь: олени у опушки
+  game: {
+    items: [tree(-0.5, 0.8), tree(0.5, 0.7)],
+    veins: veins('game', [[-0.2, -0.1], [0.15, -0.05], [0.05, -0.2]]),
   },
-  gold: {
-    items: [rock(0, 0.2, 2.8)],
-    veins: veins('gold', [[-0.35, -0.2], [0.1, -0.5], [0.4, -0.15]]),
-  },
+  blood: { items: [{ href: '#hospital', transform: 'scale(2.6)' }] },
 }
 
 // чем меньше осталось, тем меньше объект: от полного размера до 60%
