@@ -76,7 +76,7 @@ const isRemembered = (entity) => (isBuilding(entity) && entity.hp > 0) || isReso
 // видно сейчас - обновляем снимок; видим место, а объекта там нет (разрушен, выработан) - забываем;
 // вне обзора снимок не трогаем: ни разрушение, ни новая постройка в тумане не видны
 export const rememberObjects = (map, known, visible, entities, groupId) => {
-  const present = new Map(entities.filter(isRemembered).map((entity) => [entity.id, entity]))
+  const present = new Map(entities.filter((entity) => isRemembered(entity)).map((entity) => [entity.id, entity]))
   Object.values(known).forEach((memo) => {
     if (!present.has(memo.id) && isEntityInGrid(map, visible, memo)) delete known[memo.id]
   })
@@ -109,7 +109,7 @@ export const seenObjects = (map, entities, entry, groupIds) => {
     const entity = byId.get(memo.id)
     return entity && isEntityInGrid(map, entry.visible, entity) ? entity : memo
   })
-  return [...entities.filter(isOwn), ...units, ...remembered]
+  return [...entities.filter((entity) => isOwn(entity)), ...units, ...remembered]
 }
 
 // сетка одним svg-путем: подряд идущие клетки строки склеиваем в полосу высотой 1

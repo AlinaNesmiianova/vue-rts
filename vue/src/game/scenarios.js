@@ -79,6 +79,6 @@ export const createBattle = (map, groupCount = DEFAULT_GROUP_COUNT) => {
   const entities = []
   groups.forEach((group, index) => entities.push(...createBase(map, entities, group, index + 1)))
   entities.push(...placeResources(map, entities, CENTER_RESOURCES))
-  const { events, nextEventId } = planAttacks([], 1, entities.filter(isUnit), entities)
+  const { events, nextEventId } = planAttacks([], 1, entities.filter((unit) => isUnit(unit)), entities)
   return { groups, entities, events, nextEventId }
 }

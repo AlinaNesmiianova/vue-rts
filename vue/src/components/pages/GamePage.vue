@@ -135,8 +135,8 @@ const groupRows = computed(() => groups.value.map((group) => {
     id: group.id,
     name: group.name,
     dotStyle: { background: group.color },
-    units: entities.filter(isUnit).length,
-    buildings: entities.filter(isBuilding).length,
+    units: entities.filter((unit) => isUnit(unit)).length,
+    buildings: entities.filter((building) => isBuilding(building)).length,
     leader: leader ? typeOf(leader).name : '',
     classes: { 'game-page__group--eliminated': !entities.length },
   }

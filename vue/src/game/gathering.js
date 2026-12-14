@@ -31,7 +31,7 @@ const walkStraight = (worker, destination, dt, distanceToWalk) => {
 }
 
 const followRoute = (map, entities, worker, destination, dt, reached) => {
-  const obstacles = entities.filter(isObstacle)
+  const obstacles = entities.filter((entity) => isObstacle(entity))
   if (!worker.target && !worker.repathDelay) {
     routeUnit(map, obstacles, worker, destination, [], reached)
   }

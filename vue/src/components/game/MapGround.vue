@@ -186,7 +186,7 @@ const isFreeLand = (p) => terrainAt(props.map, p) === TERRAIN_TYPES.LAND
 const toSpruce = (tree) => ({ ...tree, href: '#spruce' })
 const scenery = computed(() => [
   ...scatterDecor(props.map.bounds, isFreeLand),
-  ...forestAround(props.map.outline).map(toSpruce),
+  ...forestAround(props.map.outline).map((tree) => toSpruce(tree)),
   ...terrainScenery(props.map.terrain, TERRAIN_TYPES.MOUNTAIN, '#peak', { every: 2, minScale: 1.6, spread: 1.4 }),
   ...terrainScenery(props.map.terrain, TERRAIN_TYPES.FOREST, '#spruce'),
 ])

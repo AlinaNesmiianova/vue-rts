@@ -63,7 +63,7 @@ export const advanceFrame = (entities, events, dt, map, relations = []) => {
 
   const moveDistances = new Map()
   const gatheringIds = new Set()
-  nextEntities.filter(isUnit).forEach((unit) => {
+  nextEntities.filter((unit) => isUnit(unit)).forEach((unit) => {
     const event = activate(unit)
     if (event?.type === ORDER_TYPES.MOVE) {
       moveDistances.set(unit.id, Math.hypot(unit.x - event.target.x, unit.y - event.target.y))
@@ -76,7 +76,7 @@ export const advanceFrame = (entities, events, dt, map, relations = []) => {
   const aliveIds = new Set(nextEntities.map((entity) => entity.id))
   nextEvents = nextEvents.filter((event) => aliveIds.has(event.unitId))
 
-  nextEntities.filter(isUnit).forEach((unit) => {
+  nextEntities.filter((unit) => isUnit(unit)).forEach((unit) => {
     const event = firstOrder(unit)
     if (!event) return
 
@@ -127,7 +127,7 @@ export const advanceFrame = (entities, events, dt, map, relations = []) => {
     }
   })
 
-  nextEntities.filter(isUnit).forEach((unit) => delete unit.remainingTime)
+  nextEntities.filter((unit) => isUnit(unit)).forEach((unit) => delete unit.remainingTime)
 
   return { entities: nextEntities.filter((entity) => !isResource(entity) || entity.amount > 0), events: nextEvents, deliveries }
 }

@@ -10,9 +10,9 @@ export const useGameLoop = (onFrame) => {
   const frame = (now) => {
     if (lastTime) onFrame(Math.min((now - lastTime) / 1000, 0.1))
     lastTime = now
-    frameId = requestAnimationFrame(frame)
+    frameId = requestAnimationFrame((time) => frame(time))
   }
 
-  onMounted(() => (frameId = requestAnimationFrame(frame)))
+  onMounted(() => (frameId = requestAnimationFrame((time) => frame(time))))
   onBeforeUnmount(() => cancelAnimationFrame(frameId))
 }

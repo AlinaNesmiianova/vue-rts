@@ -452,9 +452,12 @@ export const forestAround = (outline, step = 2.2, rows = 3) => {
 // фигурки на клетках одной местности: ель в каждой клетке леса, вершина горы через клетку
 // сдвиг и разный рост, чтобы не выглядело сеткой; every - брать каждую n-ю клетку по диагонали
 export const terrainScenery = (terrain, type, href, { every = 1, minScale = 0.8, spread = 0.6 } = {}) => Object.entries(terrain)
-  .filter(([cell, cellType]) => cellType === type && cell.split(',').map(Number).reduce((a, b) => a + b) % every === 0)
+  .filter(([cell, cellType]) => {
+    const [x, y] = cell.split(',').map((part) => Number(part))
+    return cellType === type && (x + y) % every === 0
+  })
   .map(([cell], index) => {
-    const [x, y] = cell.split(',').map(Number)
+    const [x, y] = cell.split(',').map((part) => Number(part))
     return { x: x + 0.2 + noise(index + 0.7) * 0.6, y: y + 0.2 + noise(index + 0.8) * 0.6, scale: minScale + noise(index + 0.9) * spread }
   })
   .sort((p, q) => p.x + p.y - (q.x + q.y))

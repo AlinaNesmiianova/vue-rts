@@ -164,13 +164,13 @@ export default {
   }),
   getters: {
     getMap: (state) => state.map,
-    getUnits: (state) => state.entities.filter(isUnit).sort(byDepth),
-    getBuildings: (state) => state.entities.filter(isBuilding).sort(byDepth),
+    getUnits: (state) => state.entities.filter((unit) => isUnit(unit)).sort((a, b) => byDepth(a, b)),
+    getBuildings: (state) => state.entities.filter((building) => isBuilding(building)).sort((a, b) => byDepth(a, b)),
     // здания и персонажи вместе, от дальних к ближним: ближние рисуются поверх
     // только то, что клан buildGroupId видит сквозь туман (вражеские здания вне обзора - снимками)
     getObjects: (state) => {
       const seen = seenOf(state)
-      const buildings = seen.filter(isBuilding)
+      const buildings = seen.filter((building) => isBuilding(building))
       return seen
         .map((entity) => ({ entity, depth: drawDepth(entity, buildings) }))
         .sort((a, b) => a.depth - b.depth)
@@ -304,7 +304,7 @@ export default {
     [MUTATIONS.ADD_ENTITY]: (state, entity) => {
       state.entities = [...state.entities, entity]
       // новый объект мог перекрыть путь; приказ сохраняем, маршрут пересчитаем в кадре
-      state.entities.filter(isUnit).forEach((unit) => {
+      state.entities.filter((unit) => isUnit(unit)).forEach((unit) => {
         unit.activeEventId = null
       })
       refreshVision(state) // новый объект сразу видит вокруг себя
@@ -336,7 +336,7 @@ export default {
         selectedIds: [],
         placement: null,
       })
-      state.entities.filter(isUnit).forEach((unit) => {
+      state.entities.filter((unit) => isUnit(unit)).forEach((unit) => {
         unit.activeEventId = null
       })
       state.vision = markRaw(unpackVision(state.map, vision))
@@ -399,10 +399,10 @@ export default {
       if (state.phase === PHASES.FINISHED) return
       const target = screenToWorld(state.camera, state.viewport, point)
       if (!containsPoint(state.map, target)) return
-      const units = getters.getSelected.filter(isUnit)
+      const units = getters.getSelected.filter((unit) => isUnit(unit))
       // сухопутные и водные персонажи получают места только на своей местности
       const groupKey = (unit) => `${typeOf(unit).terrain}:${!!typeOf(unit).ship}`
-      const groups = [...new Set(units.map(groupKey))]
+      const groups = [...new Set(units.map((unit) => groupKey(unit)))]
       groups.forEach((key) => {
         const group = units.filter((unit) => groupKey(unit) === key)
         const { terrain, ship } = typeOf(group[0])
@@ -550,10 +550,10 @@ export default {
       const group = createGroup(index)
       const base = createBase(state.map, state.entities, group, index)
       if (!base.length) return
-      const others = state.entities.filter(isUnit)
+      const others = state.entities.filter((unit) => isUnit(unit))
       commit(MUTATIONS.ADD_GROUP, group)
       base.forEach((entity) => commit(MUTATIONS.ADD_ENTITY, entity))
-      const joined = planAttacks(state.events, state.nextEventId, base.filter(isUnit), state.entities)
+      const joined = planAttacks(state.events, state.nextEventId, base.filter((unit) => isUnit(unit)), state.entities)
       commit(MUTATIONS.SET_ORDERS, planAttacks(joined.events, joined.nextEventId, others, base, true, state.relations))
       commit(MUTATIONS.SET_BUILD_GROUP, group.id)
       dispatch('centerCamera', base[0])

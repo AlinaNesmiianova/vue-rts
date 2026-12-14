@@ -182,9 +182,12 @@ const containsEntity = (entity, point, padding) => {
 }
 
 export const entityAtPoint = (entities, point) => {
-  const units = entities.filter((entity) => entity.hp > 0 && isUnit(entity)).sort(byDepth).reverse()
-  const buildings = entities.filter((entity) => entity.hp > 0 && isBuilding(entity)).sort(byDepth).reverse()
-  const resources = entities.filter(isResource).sort(byDepth).reverse()
+  const units = entities.filter((entity) => entity.hp > 0 && isUnit(entity))
+    .sort((a, b) => byDepth(a, b)).reverse()
+  const buildings = entities.filter((entity) => entity.hp > 0 && isBuilding(entity))
+    .sort((a, b) => byDepth(a, b)).reverse()
+  const resources = entities.filter((entity) => isResource(entity))
+    .sort((a, b) => byDepth(a, b)).reverse()
   const visible = [...units, ...buildings, ...resources]
   return visible.find((entity) => containsEntity(entity, point, 0))
     ?? visible.find((entity) => containsEntity(entity, point, HIT_PADDING))

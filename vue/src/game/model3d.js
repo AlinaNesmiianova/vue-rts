@@ -125,5 +125,9 @@ export const renderModel = (model, facing) => {
     .flatMap(({ prism }) => facesOf(prism)
       .map((face) => ({ ...face, out: place(face.out) }))
       .filter((face) => isVisible(face.out))
-      .map((face) => ({ part: prism.part, kind: face.kind, points: toPoints(face.points.map(place).map(project)) })))
+      .map((face) => ({
+        part: prism.part,
+        kind: face.kind,
+        points: toPoints(face.points.map((point) => project(place(point)))),
+      })))
 }
