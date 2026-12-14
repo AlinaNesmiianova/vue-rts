@@ -58,7 +58,7 @@ test('у сужающейся кверху призмы бок виден и ч�
 })
 
 const wallsOf = (faces) => faces.filter((face) => face.kind !== 'top')
-const pointsOf = (face) => face.points.split(' ').map((point) => point.split(',').map(Number))
+const pointsOf = (face) => face.points.split(' ').map((point) => point.split(',').map((part) => Number(part)))
 
 test('12-гранная призма: ровно одна передняя грань и много видимых боков с любой стороны', () => {
   const round = { part: 'body', sides: 12, f: [-0.2, 0.2], s: [-0.2, 0.2], z: [0, 1] }
@@ -89,7 +89,7 @@ test('острие вниз: клык без верха, его самая ни�
   const faces = renderModel([fang], 'south')
   assert.ok(faces.length > 0)
   assert.ok(!faces.some((face) => face.kind === 'top'))
-  const lowest = Math.max(...faces.flatMap(pointsOf).map(([, y]) => y))
+  const lowest = Math.max(...faces.flatMap((face) => pointsOf(face)).map(([, y]) => y))
   // кончик на высоте 0.8 над точкой (0.02, 0.02) сечения: y на экране около -0.8 + сдвиг от глубины
   assert.ok(lowest > -0.8 && lowest < -0.7)
 })
@@ -98,8 +98,8 @@ test('у всех персонажей глаза видны лицом к зр�
   const isEye = (face) => ['eye', 'wolf-eye'].includes(face.part) || (face.part === 'hair' && face.kind === 'front')
   Object.entries(MODELS).forEach(([type, model]) => {
     FACINGS.forEach((facing) => assert.ok(renderModel(model, facing).length > 0, `${type} ${facing}`))
-    assert.ok(renderModel(model, 'south').some(isEye), type)
-    assert.ok(!renderModel(model, 'north').some(isEye), type)
+    assert.ok(renderModel(model, 'south').some((face) => isEye(face)), type)
+    assert.ok(!renderModel(model, 'north').some((face) => isEye(face)), type)
   })
 })
 

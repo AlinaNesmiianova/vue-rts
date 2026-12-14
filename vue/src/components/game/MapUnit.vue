@@ -172,7 +172,7 @@ const routePoints = computed(() => {
   const path = active && props.unit.target ? [props.unit.target, ...props.unit.path] : []
   const queued = orders.value.slice(path.length ? 1 : 0, 8)
     .map((order) => (order.type === 'move' ? order.target : findEntity(order.targetId)))
-    .filter(Boolean)
+    .filter((point) => Boolean(point))
   return [...path, ...queued]
 })
 const route = computed(() => routePoints.value.length && toPoints([props.unit, ...routePoints.value]))

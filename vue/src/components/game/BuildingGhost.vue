@@ -43,7 +43,7 @@ const dock = computed(() => layout.value && rectOf(layout.value.dock))
 const rects = computed(() => {
   if (!type.value || type.value.ship) return []
   const boxes = layout.value ? layout.value.parts : [toBox(placement.value.x, placement.value.y, type.value.size)]
-  return boxes.map(rectOf)
+  return boxes.map((box) => rectOf(box))
 })
 </script>
 

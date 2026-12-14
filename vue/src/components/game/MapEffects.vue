@@ -79,7 +79,7 @@ const addMarker = (point, className) => {
 
 // приказ идти: кольцо там, куда кликнули, если есть кого вести
 const onMove = ({ point }) => {
-  const hasUnits = store.getters['game/getSelected'].some(isUnit)
+  const hasUnits = store.getters['game/getSelected'].some((unit) => isUnit(unit))
   if (!hasUnits) return
   const { camera, viewport } = store.state.game
   addMarker(screenToWorld(camera, viewport, point), 'map-effects__marker--move')
@@ -120,7 +120,7 @@ const strikes = computed(() => {
 // виден, если виден стрелок или сам снаряд уже в зоне обзора: откуда прилетело - видно, кто стрелял - нет
 const shots = computed(() => {
   const byId = new Map(entities.value.map((entity) => [entity.id, entity]))
-  return entities.value.filter(isUnit).flatMap((unit) => (unit.shots ?? [])
+  return entities.value.filter((unit) => isUnit(unit)).flatMap((unit) => (unit.shots ?? [])
     .filter((shot) => byId.has(shot.targetId))
     .map((shot) => {
       const target = byId.get(shot.targetId)
@@ -145,7 +145,7 @@ const unsubscribe = store.subscribeAction(({ type, payload }) => {
   if (type === 'game/moveSelected') onMove(payload)
   if (type === 'game/attackSelected') onAttack(payload)
 })
-onBeforeUnmount(unsubscribe)
+onBeforeUnmount(() => unsubscribe())
 </script>
 
 <style scoped lang="scss">

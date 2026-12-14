@@ -230,7 +230,7 @@ export const advanceUnit = (map, entities, unit, dt) => {
       if (!unit.repathDelay) {
         unit.repathDelay = REPATH_DELAY
         const finish = unit.path[unit.path.length - 1] ?? unit.target
-        const path = findPath(map, entities.filter(isObstacle), unit, finish, type.size / 2)
+        const path = findPath(map, entities.filter((entity) => isObstacle(entity)), unit, finish, type.size / 2)
         const last = path[path.length - 1]
         // неполный обход не заменяет цель: в плотной группе ждем, пока соседи пройдут
         if (last && Math.hypot(last.x - finish.x, last.y - finish.y) < 1e-9) {

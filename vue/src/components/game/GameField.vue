@@ -159,7 +159,7 @@ const showHealth = (entity) => {
   return entity.hp < typeOf(entity).maxHp || store.getters['game/isSelected'](entity.id)
 }
 const healthBars = computed(() => store.getters['game/getSeenObjects']
-  .filter(showHealth)
+  .filter((entity) => showHealth(entity))
   .map((entity) => ({
     id: entity.id,
     transform: `translate(${toScreen(entity).x}, ${healthTop(entity)})`,

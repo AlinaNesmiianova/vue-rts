@@ -120,7 +120,7 @@ export const terrainPath = (map, type) =>
   Object.entries(map.terrain)
     .filter(([, cellType]) => cellType === type)
     .map(([cell]) => {
-      const [x, y] = cell.split(',').map(Number)
+      const [x, y] = cell.split(',').map((part) => Number(part))
       return `M${x} ${y}h1v1h-1Z`
     })
     .join('')

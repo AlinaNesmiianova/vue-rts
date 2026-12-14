@@ -39,7 +39,7 @@ export const shipyardLayout = (building) => {
       { minX: -3, maxX: -1, minY: -3, maxY: 3 },
       { minX: -1, maxX: 3, minY: -3, maxY: -2 },
       { minX: -1, maxX: 3, minY: 2, maxY: 3 },
-    ].map(rotate),
+    ].map((box) => rotate(box)),
   }
 }
 

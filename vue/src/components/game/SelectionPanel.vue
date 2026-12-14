@@ -206,7 +206,7 @@ const orderStatus = computed(() => {
 
 // кланы, которые можно атаковать: живые и не единственный клан всех выбранных бойцов
 const attackOptions = computed(() => {
-  const units = selected.value.filter(isUnit)
+  const units = selected.value.filter((unit) => isUnit(unit))
   if (!units.length || finished.value) return []
   const ownGroups = new Set(units.map((unit) => unit.groupId))
   const aliveGroups = new Set(store.state.game.entities.map((item) => item.groupId))

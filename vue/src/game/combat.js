@@ -65,7 +65,7 @@ const flyShots = (shots, byId, dt) => shots.filter((shot) => {
 export const advanceBattle = (entities, dt, map, gatheringIds, relations = []) => {
   const byId = new Map(entities.map((entity) => [entity.id, entity]))
 
-  entities.filter(isUnit).forEach((unit) => {
+  entities.filter((unit) => isUnit(unit)).forEach((unit) => {
     if (unit.hp <= 0) return
     unit.shots = flyShots(unit.shots ?? [], byId, dt)
 
@@ -102,7 +102,7 @@ export const advanceBattle = (entities, dt, map, gatheringIds, relations = []) =
         const moved = !unit.routeGoal || Math.hypot(unit.routeGoal.x - enemy.x, unit.routeGoal.y - enemy.y) > 0.5
         if ((moved || !unit.target) && !unit.repathDelay) {
           // для атаки достаточно любой свободной точки в радиусе удара
-          routeUnit(map, entities.filter(isObstacle), unit, enemy, [],
+          routeUnit(map, entities.filter((entity) => isObstacle(entity)), unit, enemy, [],
             (point) => distanceToTarget(point, enemy) <= contactDistance + 1e-6)
           // у каждого своя добавка к паузе, чтобы бойцы не считали путь все в один кадр
           unit.repathDelay = 0.5 + (unit.id % 7) * 0.03
@@ -146,7 +146,7 @@ export const advanceBattle = (entities, dt, map, gatheringIds, relations = []) =
     return entity.hp > 0
   })
   const aliveIds = new Set(alive.map((entity) => entity.id))
-  alive.filter(isUnit).forEach((unit) => {
+  alive.filter((unit) => isUnit(unit)).forEach((unit) => {
     if (unit.attackTargetId !== null && !aliveIds.has(unit.attackTargetId)) {
       unit.attackTargetId = null
       unit.attackCooldown = 0

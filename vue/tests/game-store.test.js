@@ -203,12 +203,12 @@ test('выделенная группа исполняет очереди стр
   dispatch('start')
   for (let i = 0; i < 150 && state.events.length; i++) {
     commit(MUTATIONS.TICK, 0.1)
-    state.entities.filter(isUnit).forEach((unit) => {
+    state.entities.filter((unit) => isUnit(unit)).forEach((unit) => {
       assert.ok(canPlaceUnit(state.map, state.entities.filter((other) => other.id !== unit.id), typeOf(unit), unit))
     })
   }
   assert.equal(state.events.length, 0)
-  assert.ok(state.entities.filter(isUnit).every((unit) => unit.x >= 2))
+  assert.ok(state.entities.filter((unit) => isUnit(unit)).every((unit) => unit.x >= 2))
 })
 
 test('после завершения партии стройка и спавн заблокированы', () => {
