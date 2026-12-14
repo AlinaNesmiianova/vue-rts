@@ -61,6 +61,8 @@ const deaths = ref([])
 let nextId = 1
 
 const entities = computed(() => store.state.game.entities)
+const seenById = computed(() => store.getters['game/getSeenById'])
+const isPointVisible = (point) => store.getters['game/isPointVisible'](point)
 
 // эффект живет EFFECT_TIME и сам удаляется из списка
 const addEffect = (list, effect) => {
@@ -85,25 +87,28 @@ const onMove = ({ point }) => {
 
 // приказ атаковать: красное кольцо на цели
 const onAttack = ({ targetId }) => {
-  const target = entities.value.find((entity) => entity.id === targetId)
+  const target = seenById.value.get(targetId)
   if (target) addMarker(target, 'map-effects__marker--attack')
 }
 
 // кто пропал из списка за кадр - погиб; при загрузке сценария вспышек не нужно
+// гибель в тумане не показываем: о ней не должно быть известно
 watch(entities, (now, before) => {
   if (store.state.game.phase === PHASES.READY) return
   const aliveIds = new Set(now.map((entity) => entity.id))
-  before.filter((entity) => !aliveIds.has(entity.id)).forEach((entity) => {
+  const isVisible = (entity) => store.getters['game/isEntityVisible'](entity)
+  before.filter((entity) => !aliveIds.has(entity.id) && isVisible(entity)).forEach((entity) => {
     const color = colorOf(store.getters['game/getGroup'](entity.groupId))
     addEffect(deaths, { circle: { cx: entity.x, cy: entity.y, r: typeOf(entity).size / 2, fill: color } })
   })
 })
 
-// атакующий вплотную к цели (уже не идет к ней) - рисуем удары ближнего боя
+// атакующий вплотную к цели (уже не идет к ней) - рисуем удары ближнего боя; удар в тумане не виден
 const strikes = computed(() => {
   const byId = new Map(entities.value.map((entity) => [entity.id, entity]))
   return entities.value
-    .filter((unit) => isUnit(unit) && unit.attackTargetId !== null && !unit.target && byId.has(unit.attackTargetId))
+    .filter((unit) => isUnit(unit) && seenById.value.has(unit.id))
+    .filter((unit) => unit.attackTargetId !== null && !unit.target && byId.has(unit.attackTargetId))
     .filter((unit) => distanceToTarget(unit, byId.get(unit.attackTargetId)) <= meleeReach(unit) + 1e-6)
     .map((unit) => {
       const target = byId.get(unit.attackTargetId)
@@ -112,6 +117,7 @@ const strikes = computed(() => {
 })
 
 // снаряд между стрелком и целью: progress 0 - вылетел, 1 - долетел
+// виден, если виден стрелок или сам снаряд уже в зоне обзора: откуда прилетело - видно, кто стрелял - нет
 const shots = computed(() => {
   const byId = new Map(entities.value.map((entity) => [entity.id, entity]))
   return entities.value.filter(isUnit).flatMap((unit) => (unit.shots ?? [])
@@ -122,6 +128,7 @@ const shots = computed(() => {
       const look = SHOT_LOOKS[unit.type]
       return {
         id: shot.id,
+        shooterSeen: seenById.value.has(unit.id),
         circle: {
           cx: unit.x + (target.x - unit.x) * progress,
           cy: unit.y + (target.y - unit.y) * progress,
@@ -129,7 +136,8 @@ const shots = computed(() => {
           class: `map-effects__shot--${unit.type}`,
         },
       }
-    }))
+    })
+    .filter((shot) => shot.shooterSeen || isPointVisible({ x: shot.circle.cx, y: shot.circle.cy })))
 })
 
 // callbacks стора показывают маркеры приказов; при уходе с поля отписываемся

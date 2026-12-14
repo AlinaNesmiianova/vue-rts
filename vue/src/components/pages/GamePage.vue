@@ -16,6 +16,8 @@
           @click="togglePause"
         >{{ pauseLabel }}</button>
         <button type="button" @click="restart">Заново</button>
+        <!-- отладка: открыть всю карту, чтобы проверить туман -->
+        <button type="button" @click="toggleRevealMap">{{ revealLabel }}</button>
       </div>
       <div class="game-page__info">
         {{ phaseLabel }} · {{ timeLabel }} <span class="game-page__shortcut">Пробел — пауза</span>
@@ -165,6 +167,8 @@ const saveRows = computed(() => store.state.game.saves.map((save, index) => ({
 // заново - новая партия с тем же числом кланов
 const restart = () => store.dispatch('game/newGame')
 const togglePause = () => store.dispatch('game/togglePause')
+const toggleRevealMap = () => store.dispatch('game/toggleRevealMap')
+const revealLabel = computed(() => (store.getters['game/isMapRevealed'] ? 'Туман' : 'Вся карта'))
 const addGroup = () => store.dispatch('game/addGroup')
 const saveGame = (slot) => store.dispatch('game/saveGame', slot)
 const loadGame = (slot) => store.dispatch('game/loadGame', slot)

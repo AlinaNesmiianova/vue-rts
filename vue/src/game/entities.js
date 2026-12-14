@@ -18,14 +18,14 @@ export const UNIT_TYPES = {
     name: 'Оборотень', maxHp: 120, combat: COMBAT_TYPES.MELEE,
     melee: { name: 'Когти', attack: 18, attackSpeed: 1 },
     ranged: { name: 'Вой', attack: 2, attackSpeed: 0.5, range: 3, projectileSpeed: 6 },
-    speed: 1.5, size: 0.8, color: '#3d6fb8', terrain: TERRAIN_TYPES.LAND,
+    speed: 1.5, size: 0.8, sight: 6, color: '#3d6fb8', terrain: TERRAIN_TYPES.LAND,
     cost: { game: 5 },
   },
   fast: {
     name: 'Вампир', maxHp: 75, combat: COMBAT_TYPES.MELEE,
     melee: { name: 'Укус', attack: 11, attackSpeed: 2 },
     ranged: { name: 'Внушение боли', attack: 5, attackSpeed: 1, range: 4, projectileSpeed: 10 },
-    speed: 7, size: 0.8, color: '#b8432f', terrain: TERRAIN_TYPES.LAND,
+    speed: 7, size: 0.8, sight: 8, color: '#b8432f', terrain: TERRAIN_TYPES.LAND,
     gatherRate: 2, carryCapacity: 10, gathers: ['blood'], // крадет кровь из больницы
     cost: { blood: 5 },
   },
@@ -33,7 +33,7 @@ export const UNIT_TYPES = {
     name: 'Простой смертный', maxHp: 50, combat: COMBAT_TYPES.RANGED,
     melee: { name: 'Осиновый кол', attack: 4, attackSpeed: 1 },
     ranged: { name: 'Охотничье ружье', attack: 7, attackSpeed: 0.5, range: 5, projectileSpeed: 20 },
-    speed: 2.5, size: 0.8, color: '#b58a54', terrain: TERRAIN_TYPES.LAND,
+    speed: 2.5, size: 0.8, sight: 7, color: '#b58a54', terrain: TERRAIN_TYPES.LAND,
     gatherRate: 1, carryCapacity: 10, // единиц ресурса в секунду и за одну ходку
     gathers: ['wood', 'stone', 'game'], // кровь смертным не дают
     cost: { game: 3 },
@@ -43,7 +43,7 @@ export const UNIT_TYPES = {
     melee: { name: 'Удар хвостом', attack: 14, attackSpeed: 1 },
     // сирена глуха к чужой песне: друг с другом сирены дерутся хвостами
     ranged: { name: 'Песня', attack: 10, attackSpeed: 1, range: 5, projectileSpeed: 8, ignores: ['swimmer'] },
-    speed: 2, size: 0.8, color: '#e0c55a', terrain: TERRAIN_TYPES.WATER,
+    speed: 2, size: 0.8, sight: 7, color: '#e0c55a', terrain: TERRAIN_TYPES.WATER,
     cost: { wood: 5 },
   },
 }
@@ -53,38 +53,39 @@ export const UNIT_TYPES = {
 // новым зданиям пока задано базовое здоровье дома
 // height - высота стен в клетках (для объемной картинки), buildTime - секунды стройки
 // stores - склад: сюда сдают добычу, market - рынок для обмена ресурсов
+// sight - радиус обзора в клетках от центра (у персонажей тоже), вышка видит дальше всех
 export const BUILDING_TYPES = {
   tower: {
-    name: 'Вышка', maxHp: 160, size: 1, height: 2.2,
+    name: 'Вышка', maxHp: 160, size: 1, height: 2.2, sight: 12,
     buildTime: 2, color: '#6f7d5c', cost: { wood: 10, stone: 5 },
   },
   house: {
-    name: 'Хижина', maxHp: 160, size: 2, height: 1,
+    name: 'Хижина', maxHp: 160, size: 2, height: 1, sight: 5,
     buildTime: 2, color: '#8a6d4b', spawns: 'worker',
     cost: { wood: 15 },
   },
   storage: {
-    name: 'Амбар', maxHp: 200, size: 3, height: 1.2,
+    name: 'Амбар', maxHp: 200, size: 3, height: 1.2, sight: 5,
     buildTime: 3, color: '#8a7048', stores: true,
     cost: { wood: 20, stone: 10 },
   },
   market: {
-    name: 'Лавка в Форксе', maxHp: 200, size: 3, height: 0.4,
+    name: 'Лавка в Форксе', maxHp: 200, size: 3, height: 0.4, sight: 5,
     buildTime: 4, color: '#9a6a4a', market: true,
     cost: { wood: 25, stone: 10 },
   },
   barracks: {
-    name: 'Логово', maxHp: 160, size: 3, height: 1.3,
+    name: 'Логово', maxHp: 160, size: 3, height: 1.3, sight: 6,
     buildTime: 3, color: '#6b5b7b', spawns: 'slow',
     cost: { wood: 15, stone: 5 },
   },
   castle: {
-    name: 'Особняк', maxHp: 400, size: 4, height: 2.4,
+    name: 'Особняк', maxHp: 400, size: 4, height: 2.4, sight: 9,
     buildTime: 5, color: '#7d7f86', spawns: 'fast', stores: true,
     cost: { wood: 40, stone: 20, blood: 10 },
   },
   waterBase: {
-    name: 'Скалы сирен', maxHp: 160, size: 3, height: 0.6,
+    name: 'Скалы сирен', maxHp: 160, size: 3, height: 0.6, sight: 6,
     buildTime: 3, color: '#438a98', terrain: TERRAIN_TYPES.WATER,
     spawns: 'swimmer', cost: { wood: 15, stone: 5 },
   },
