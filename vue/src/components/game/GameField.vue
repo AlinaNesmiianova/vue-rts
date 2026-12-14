@@ -24,6 +24,8 @@
       </g>
       <MapEffects />
       <MapFog />
+      <!-- туман войны поверх всего мира, кроме призрака стройки -->
+      <MapFogOfWar />
       <BuildingGhost />
     </g>
 
@@ -96,6 +98,7 @@ import MapUnit from './MapUnit.vue'
 import BuildingGhost from './BuildingGhost.vue'
 import MapEffects from './MapEffects.vue'
 import MapFog from './MapFog.vue'
+import MapFogOfWar from './MapFogOfWar.vue'
 
 const EDGE = 16
 const PAN_SPEED = 700
@@ -150,11 +153,12 @@ const healthTop = (entity) => {
   return toScreen({ x: entity.x - lift, y: entity.y - lift }).y - HP_OFFSET
 }
 // у ресурсов здоровья нет, вместо него запас - он виден в панели выбора
+// полоски только у видимого сквозь туман: у здания в тумане - здоровье, каким его видели
 const showHealth = (entity) => {
   if (isResource(entity)) return false
   return entity.hp < typeOf(entity).maxHp || store.getters['game/isSelected'](entity.id)
 }
-const healthBars = computed(() => store.state.game.entities
+const healthBars = computed(() => store.getters['game/getSeenObjects']
   .filter(showHealth)
   .map((entity) => ({
     id: entity.id,
@@ -198,8 +202,9 @@ const onRightClick = (e) => {
     return
   }
   const point = toLocal(e)
-  const { camera, viewport, entities, relations } = store.state.game
-  const target = entityAtPoint(entities, screenToWorld(camera, viewport, point))
+  const { camera, viewport, relations } = store.state.game
+  // цель ищем среди видимого: в пустом тумане скрытого врага не нащупать
+  const target = entityAtPoint(store.getters['game/getSeenObjects'], screenToWorld(camera, viewport, point))
   const selected = store.getters['game/getSelected']
   const { shiftKey: append } = e
 

@@ -1,6 +1,7 @@
 // Все элементы карты, очередь событий и состояние партии хранятся во Vuex.
 // Компоненты отображают готовое состояние, а TICK применяет события кадра.
 
+import { markRaw } from 'vue'
 import { cameraMatrix, createCamera, panCamera, screenToWorld, worldToScreen, zoomCamera } from '../game/camera.js'
 import { containsPoint, createSquareMap } from '../game/map.js'
 import {
@@ -20,8 +21,12 @@ import { getGameResult, remainingGroups } from '../game/result.js'
 import { canPlaceBuilding, placementTypeOf, shipyardDirection, snapToGrid } from '../game/placement.js'
 import { assignSlots, formationSlots, insideRect, toggleId, toRect } from '../game/selection.js'
 import { findSpawnPoints } from '../game/spawn.js'
+import {
+  gridPath, isEntityInGrid, isPointInGrid, seenObjects, sightSources, unpackVision, updateVision, viewerGroupIds,
+} from '../game/vision.js'
 
 const MAP_SIZE = 120
+const VISION_INTERVAL = 0.2 // секунды между пересчетами тумана: каждый кадр незачем
 const byDepth = (a, b) => a.x + a.y - (b.x + b.y)
 
 // персонаж за зданием, если стоит за его дальней стороной (и не вышел за ближнюю)
@@ -65,6 +70,8 @@ export const MUTATIONS = {
   SET_SAVES: 'SET_SAVES',
   SET_DIPLOMACY: 'SET_DIPLOMACY',
   SET_DIPLOMACY_NOTICE: 'SET_DIPLOMACY_NOTICE',
+  SET_REVEAL_MAP: 'SET_REVEAL_MAP',
+  TICK_VISION: 'TICK_VISION',
 }
 
 const initialDiplomacy = () => ({ relations: [], council: null, diplomacyNotice: '' })
@@ -96,11 +103,46 @@ const resetUnits = (state, unitIds) => {
   })
 }
 
+// туман войны: сетки не реактивны (markRaw), об изменении сообщает счетчик visionVersion
+const refreshVision = (state) => {
+  updateVision(state.map, state.vision, state.groups, state.entities, state.relations)
+  state.visionTimer = 0
+  state.visionVersion += 1
+  // ушел в туман - выбор с него снимаем, иначе панель выдавала бы скрытого
+  const seenIds = new Set(seenOf(state).map((entity) => entity.id))
+  state.selectedIds = state.selectedIds.filter((id) => seenIds.has(id))
+}
+
+// новая или загруженная партия: память о карте с нуля, все снова скрыто
+const resetVision = (state) => {
+  state.vision = markRaw({})
+  refreshVision(state)
+}
+
+// сетки клана, за который играем (buildGroupId); getter читает версию, чтобы пересчитаться
+const viewerVision = (state) => {
+  void state.visionVersion
+  return state.vision[state.buildGroupId] ?? null
+}
+
+// все, что клан видит сквозь туман: из этого списка рисуют поле, миникарту, полоски HP и ищут цели клика
+const seenOf = (state) => {
+  const vision = !state.revealMap && viewerVision(state)
+  if (!vision) return state.entities
+  return seenObjects(state.map, state.entities, vision, viewerGroupIds(state.groups, state.buildGroupId, state.relations))
+}
+
+// стартовое состояние: туман считаем сразу, юниты на старте уже видят вокруг базы
+const withVision = (state) => {
+  resetVision(state)
+  return state
+}
+
 const map = createSquareMap(MAP_SIZE)
 
 export default {
   namespaced: true,
-  state: () => ({
+  state: () => withVision({
     map,
     ...createBattle(map), // кланы, все объекты карты и подготовленные очереди
     ...initialDiplomacy(),
@@ -114,20 +156,35 @@ export default {
     buildGroupId: 'group1',
     // сводка по слотам сохранений, null - слот пустой
     saves: readSummaries(),
+    // туман войны каждого клана; заполняет withVision, когда уже известны кланы и объекты
+    vision: markRaw({}),
+    visionVersion: 0,
+    visionTimer: 0,
+    revealMap: false, // отладка: вся карта открыта, туман не рисуется
   }),
   getters: {
     getMap: (state) => state.map,
     getUnits: (state) => state.entities.filter(isUnit).sort(byDepth),
     getBuildings: (state) => state.entities.filter(isBuilding).sort(byDepth),
     // здания и персонажи вместе, от дальних к ближним: ближние рисуются поверх
+    // только то, что клан buildGroupId видит сквозь туман (вражеские здания вне обзора - снимками)
     getObjects: (state) => {
-      const buildings = state.entities.filter(isBuilding)
-      return state.entities
+      const seen = seenOf(state)
+      const buildings = seen.filter(isBuilding)
+      return seen
         .map((entity) => ({ entity, depth: drawDepth(entity, buildings) }))
         .sort((a, b) => a.depth - b.depth)
         .map(({ entity }) => entity)
     },
-    getSelected: (state) => state.entities.filter((entity) => state.selectedIds.includes(entity.id)),
+    getSeenObjects: (state) => seenOf(state),
+    getSeenById: (state) => new Map(seenOf(state).map((entity) => [entity.id, entity])),
+    // выбранное, каким его видно: у здания в тумане - последний снимок
+    getSelected: (state) => {
+      const seen = new Map(seenOf(state).map((entity) => [entity.id, entity]))
+      return state.entities
+        .filter((entity) => state.selectedIds.includes(entity.id))
+        .map((entity) => seen.get(entity.id) ?? entity)
+    },
     isSelected: (state) => (id) => state.selectedIds.includes(id),
     getUnitEvents: (state) => (id) => state.events.filter((event) => event.unitId === id),
     getGroup: (state) => (id) => state.groups.find((group) => group.id === id),
@@ -136,6 +193,32 @@ export default {
     getCameraMatrix: (state) => cameraMatrix(state.camera, state.viewport),
     toScreen: (state) => (point) => worldToScreen(state.camera, state.viewport, point),
     getPlacement: (state) => state.placement,
+    // туман войны глазами клана buildGroupId (с союзниками)
+    getVisibleCells: (state) => viewerVision(state)?.visible ?? null,
+    getExploredCells: (state) => viewerVision(state)?.explored ?? null,
+    isMapRevealed: (state) => state.revealMap,
+    // исследованная область одним путем для маски тумана
+    getExploredPath: (state) => {
+      const vision = viewerVision(state)
+      return vision ? gridPath(state.map, vision.explored) : ''
+    },
+    // круги обзора своих и союзных объектов: двигаются каждый кадр, поэтому туман расходится плавно
+    getSightCircles: (state) => sightSources(state.entities, viewerGroupIds(state.groups, state.buildGroupId, state.relations))
+      .map((entity) => ({ id: entity.id, x: entity.x, y: entity.y, r: typeOf(entity).sight })),
+    // чужие здания и ресурсы, какими клан видел их в последний раз
+    getKnownObjects: (state) => Object.values(viewerVision(state)?.known ?? {}),
+    isPointVisible: (state) => (point) => {
+      const vision = viewerVision(state)
+      return state.revealMap || (!!vision && isPointInGrid(state.map, vision.visible, point))
+    },
+    isPointExplored: (state) => (point) => {
+      const vision = viewerVision(state)
+      return !!vision && isPointInGrid(state.map, vision.explored, point)
+    },
+    isEntityVisible: (state) => (entity) => {
+      const vision = viewerVision(state)
+      return state.revealMap || (!!vision && isEntityInGrid(state.map, vision.visible, entity))
+    },
 
     canAfford: (state) => (cost, groupId = state.buildGroupId, count = 1) => {
       const group = state.groups.find((item) => item.id === groupId)
@@ -180,6 +263,7 @@ export default {
       state.entities = state.entities.filter((entity) => entity.id !== id)
       state.selectedIds = state.selectedIds.filter((selectedId) => selectedId !== id)
       state.events = state.events.filter((event) => event.unitId !== id)
+      refreshVision(state)
       finishIfNeeded(state)
     },
     [MUTATIONS.NEW_GAME]: (state, groupCount) => {
@@ -193,6 +277,7 @@ export default {
         placement: null,
         buildGroupId: 'group1',
       })
+      resetVision(state)
     },
     [MUTATIONS.SET_PHASE]: (state, phase) => {
       state.phase = phase
@@ -210,6 +295,8 @@ export default {
         group.resources[type] = (group.resources[type] ?? 0) + amount
       })
       state.elapsedSeconds += dt
+      state.visionTimer += dt
+      if (state.visionTimer >= VISION_INTERVAL) refreshVision(state)
       const aliveIds = new Set(state.entities.map((entity) => entity.id))
       state.selectedIds = state.selectedIds.filter((id) => aliveIds.has(id))
       finishIfNeeded(state)
@@ -220,6 +307,7 @@ export default {
       state.entities.filter(isUnit).forEach((unit) => {
         unit.activeEventId = null
       })
+      refreshVision(state) // новый объект сразу видит вокруг себя
     },
     [MUTATIONS.SET_PLACEMENT]: (state, placement) => {
       state.placement = placement
@@ -241,7 +329,8 @@ export default {
       })
     },
     // загруженная партия встает на паузу; маршруты персонажи проложат заново в первом кадре
-    [MUTATIONS.LOAD_GAME]: (state, save) => {
+    // туман берется из сохранения: исследованное и известные здания остаются, видимое считаем заново
+    [MUTATIONS.LOAD_GAME]: (state, { vision, ...save }) => {
       Object.assign(state, save, {
         phase: save.phase === PHASES.RUNNING ? PHASES.PAUSED : save.phase,
         selectedIds: [],
@@ -250,6 +339,8 @@ export default {
       state.entities.filter(isUnit).forEach((unit) => {
         unit.activeEventId = null
       })
+      state.vision = markRaw(unpackVision(state.map, vision))
+      refreshVision(state)
     },
     [MUTATIONS.SET_SAVES]: (state, saves) => {
       state.saves = saves
@@ -257,6 +348,14 @@ export default {
     [MUTATIONS.SET_DIPLOMACY]: (state, { relations, council, events, nextEventId, unitIds }) => {
       Object.assign(state, { relations, council, events, nextEventId, diplomacyNotice: '' })
       if (unitIds.length) resetUnits(state, unitIds)
+      refreshVision(state) // союз или разрыв сразу меняет общий обзор
+    },
+    [MUTATIONS.SET_REVEAL_MAP]: (state, revealed) => {
+      state.revealMap = revealed
+    },
+    // туман сейчас, не дожидаясь кадра (например, после возврата тумана кнопкой)
+    [MUTATIONS.TICK_VISION]: (state) => {
+      refreshVision(state)
     },
     [MUTATIONS.SET_DIPLOMACY_NOTICE]: (state, message) => {
       state.council = null
@@ -279,18 +378,19 @@ export default {
       const delta = { dx: screen.x - state.viewport.width / 2, dy: screen.y - state.viewport.height / 2 }
       commit(MUTATIONS.SET_CAMERA, panCamera(state.camera, state.viewport, delta, state.map.bounds))
     },
+    // выбрать можно только то, что видно сквозь туман
     select: ({ commit, state }, id) => {
-      const exists = state.entities.some((entity) => entity.id === id)
+      const exists = seenOf(state).some((entity) => entity.id === id)
       commit(MUTATIONS.SET_SELECTED, id !== null && exists ? [id] : [])
     },
     // shift + клик: добавить объект к выбору или убрать из него
     toggleSelected: ({ commit, state }, id) => {
-      if (state.entities.some((entity) => entity.id === id)) commit(MUTATIONS.SET_SELECTED, toggleId(state.selectedIds, id))
+      if (seenOf(state).some((entity) => entity.id === id)) commit(MUTATIONS.SET_SELECTED, toggleId(state.selectedIds, id))
     },
     // рамка (углы в точках экрана): выбираем персонажей внутри; add (shift) - к уже выбранным
     selectArea: ({ commit, state }, { from, to, add }) => {
       const rect = toRect(from, to)
-      const ids = state.entities
+      const ids = seenOf(state)
         .filter((entity) => isUnit(entity) && insideRect(rect, worldToScreen(state.camera, state.viewport, entity)))
         .map((entity) => entity.id)
       commit(MUTATIONS.SET_SELECTED, add ? [...new Set([...state.selectedIds, ...ids])] : ids)
@@ -415,6 +515,10 @@ export default {
         .filter((unit) => unit.type !== 'worker')
       const orders = planAttacks(state.events, state.nextEventId, troops, targets, false, relations)
       commit(MUTATIONS.SET_DIPLOMACY, { ...orders, relations, council, unitIds: troops.map((unit) => unit.id) })
+    },
+    toggleRevealMap: ({ commit, state }) => {
+      commit(MUTATIONS.SET_REVEAL_MAP, !state.revealMap)
+      commit(MUTATIONS.TICK_VISION)
     },
     closeCouncil: ({ commit, state }) => {
       if (state.council) commit(MUTATIONS.SET_DIPLOMACY_NOTICE, state.council.message)

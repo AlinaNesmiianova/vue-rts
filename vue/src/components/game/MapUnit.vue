@@ -150,7 +150,8 @@ const pose = computed(() => ({
   'map-unit__pose--hit': hit.value,
 }))
 
-const findEntity = (id) => store.state.game.entities.find((entity) => entity.id === id)
+// цели приказов ищем среди видимого: линии и поворот не должны выдавать врага в тумане
+const findEntity = (id) => store.getters['game/getSeenById'].get(id)
 
 const attackTarget = computed(() => {
   const order = orders.value[0]

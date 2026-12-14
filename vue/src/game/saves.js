@@ -1,5 +1,7 @@
 // сохранения партии в localStorage: несколько слотов, в каждом полное состояние боя
-// (карта, кланы с запасами, объекты, очередь приказов, союзы) - с этого места игру можно продолжить
+// (карта, кланы с запасами, объекты, очередь приказов, союзы, туман войны) - с этого места игру можно продолжить
+
+import { packVision } from './vision.js'
 
 export const SLOT_COUNT = 3
 const KEY = 'vue-rts-save-'
@@ -25,6 +27,7 @@ export const readSave = (slot) => {
 // полный снимок партии для слота, savedAt - когда сохранили
 export const writeSave = (slot, state) => {
   const data = Object.fromEntries(SAVED_FIELDS.map((field) => [field, state[field]]))
+  data.vision = packVision(state.vision ?? {}) // сетки тумана в JSON не ложатся, пишем строкой
   try {
     storage()?.setItem(KEY + slot, JSON.stringify({ ...data, savedAt: Date.now() }))
     return true
