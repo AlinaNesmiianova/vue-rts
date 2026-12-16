@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createUnit, createBuilding, canAttack, isUnit, typeOf } from './entities.js'
-import { createGroup, createGroups, colorOf } from './groups.js'
-import { createBattle } from './scenarios.js'
-import { getGameResult, remainingGroups } from './result.js'
-import { advanceFrame } from './frame.js'
-import { createSquareMap } from './map.js'
-import { canPlaceBuilding, canPlaceUnit } from './placement.js'
+import { createUnit, createBuilding, canAttack, isUnit, typeOf } from '../src/game/entities.js'
+import { createGroup, createGroups, colorOf } from '../src/game/groups.js'
+import { createBattle } from '../src/game/scenarios.js'
+import { getGameResult, remainingGroups } from '../src/game/result.js'
+import { advanceFrame } from '../src/game/frame.js'
+import { createSquareMap } from '../src/game/map.js'
+import { canPlaceBuilding, canPlaceUnit } from '../src/game/placement.js'
 
 test('группы независимы, новые группы можно создавать без изменения логики боя', () => {
   const groups = createGroups(7)
@@ -25,8 +25,10 @@ test('каждый сценарий создаёт нужное число гр�
   for (const groupCount of [2, 3, 4, 9]) {
     const { groups, entities, events, nextEventId } = createBattle(createSquareMap(120), groupCount)
     assert.equal(groups.length, groupCount)
-    assert.equal(entities.length, groupCount * 5)
-    assert.ok(entities.every((entity) => groups.some((group) => group.id === entity.groupId)))
+    // ресурсы ничьи, у них нет клана
+    const owned = entities.filter((entity) => entity.kind !== 'resource')
+    assert.equal(owned.length, groupCount * 5)
+    assert.ok(owned.every((entity) => groups.some((group) => group.id === entity.groupId)))
     assert.equal(new Set(entities.map((entity) => entity.id)).size, entities.length)
     assert.ok(events.length > 0)
     assert.equal(new Set(events.map((event) => event.id)).size, events.length)
@@ -68,7 +70,7 @@ test('сценарные здания и персонажи стоят на су
     const { entities } = createBattle(map, groupCount)
     entities.forEach((entity) => {
       const others = entities.filter((other) => other.id !== entity.id)
-      assert.ok(isUnit(entity)
+      assert.ok(isUnit(entity) || entity.kind === 'resource'
         ? canPlaceUnit(map, others, typeOf(entity), entity)
         : canPlaceBuilding(map, others, entity.type, entity), `${groupCount}: ${entity.type}`)
     })

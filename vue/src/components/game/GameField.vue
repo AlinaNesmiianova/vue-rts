@@ -3,8 +3,7 @@
     ref="svg"
     class="game-field"
     @mousedown.left="onLeftClick"
-    @pointerdown.right.prevent="onRightClick"
-    @contextmenu.prevent
+    @contextmenu.prevent="onRightClick"
     @wheel.prevent="onWheel"
     @mousemove="onMouseMove"
     @mouseleave="onMouseLeave"
@@ -12,24 +11,21 @@
     <!-- все внутри рисуется в координатах мира, матрица камеры делает из квадратов ромбы -->
     <g :transform="matrix">
       <MapGround :map="map" />
-      <!-- здания и персонажи одним списком по глубине: ближние перекрывают дальние -->
+      <!-- здания, ресурсы и персонажи одним списком по глубине: ближние перекрывают дальние -->
       <!-- во время стройки объекты не ловят клики: клик ставит здание, а не выбирает -->
       <g :class="objectsClass">
-        <template v-for="item in objects" :key="item.entity.id">
-          <MapBuilding
-            v-if="item.building"
-            :building="item.entity"
-            :actions="actions"
-          />
-          <MapUnit
-            v-else
-            :unit="item.entity"
-            :actions="actions"
-          />
-        </template>
+        <component
+          :is="item.component"
+          v-for="item in objects"
+          :key="item.entity.id"
+          v-bind="item.props"
+          :actions="actions"
+        />
       </g>
       <MapEffects />
       <MapFog />
+      <!-- туман войны поверх всего мира, кроме призрака стройки -->
+      <MapFogOfWar />
       <BuildingGhost />
     </g>
 
@@ -88,17 +84,21 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useStore } from 'vuex'
 import { clamp, screenToWorld } from '@/game/camera'
-import { BUILDING_TYPES, canAttack, entityAtPoint, isBuilding, typeOf } from '@/game/entities'
+import {
+  BUILDING_TYPES, canAttack, canGather, entityAtPoint, isBuilding, isResource, KINDS, typeOf,
+} from '@/game/entities'
 import { isClick, toRect } from '@/game/selection'
 import { buildingTop, rectOf } from '@/game/visuals'
 import { useGameLoop } from '@/composables/useGameLoop'
 import { useKeyboard } from '@/composables/useKeyboard'
 import MapGround from './MapGround.vue'
 import MapBuilding from './MapBuilding.vue'
+import MapResource from './MapResource.vue'
 import MapUnit from './MapUnit.vue'
 import BuildingGhost from './BuildingGhost.vue'
 import MapEffects from './MapEffects.vue'
 import MapFog from './MapFog.vue'
+import MapFogOfWar from './MapFogOfWar.vue'
 
 const EDGE = 16
 const PAN_SPEED = 700
@@ -117,7 +117,16 @@ const { isPressed } = useKeyboard()
 const drag = ref(null) // рамка выделения: { from, to, add }, пока зажата ЛКМ
 
 const map = computed(() => store.getters['game/getMap'])
-const objects = computed(() => store.getters['game/getObjects'].map((entity) => ({ entity, building: isBuilding(entity) })))
+// каким компонентом рисовать объект и под каким именем передать его в props
+const VIEWS = {
+  [KINDS.BUILDING]: { component: MapBuilding, prop: 'building' },
+  [KINDS.RESOURCE]: { component: MapResource, prop: 'resource' },
+  [KINDS.UNIT]: { component: MapUnit, prop: 'unit' },
+}
+const objects = computed(() => store.getters['game/getObjects'].map((entity) => {
+  const view = VIEWS[entity.kind]
+  return { entity, component: view.component, props: { [view.prop]: entity } }
+}))
 const toScreen = (point) => store.getters['game/toScreen'](point)
 const groupColor = (id) => store.getters['game/getGroup'](id)?.color ?? '#999999'
 const matrix = computed(() => store.getters['game/getCameraMatrix'])
@@ -143,8 +152,14 @@ const healthTop = (entity) => {
     : UNIT_HEIGHT
   return toScreen({ x: entity.x - lift, y: entity.y - lift }).y - HP_OFFSET
 }
-const healthBars = computed(() => store.state.game.entities
-  .filter((entity) => entity.hp < typeOf(entity).maxHp || store.getters['game/isSelected'](entity.id))
+// у ресурсов здоровья нет, вместо него запас - он виден в панели выбора
+// полоски только у видимого сквозь туман: у здания в тумане - здоровье, каким его видели
+const showHealth = (entity) => {
+  if (isResource(entity)) return false
+  return entity.hp < typeOf(entity).maxHp || store.getters['game/isSelected'](entity.id)
+}
+const healthBars = computed(() => store.getters['game/getSeenObjects']
+  .filter((entity) => showHealth(entity))
   .map((entity) => ({
     id: entity.id,
     transform: `translate(${toScreen(entity).x}, ${healthTop(entity)})`,
@@ -180,18 +195,28 @@ const onMouseUp = () => {
   else if (!add) props.actions.select(null)
 }
 
-// ПКМ: отмена стройки, атака противника или движение; shift добавляет приказ в очередь
+// ПКМ: отмена стройки, добыча, атака или движение; shift добавляет приказ в очередь
 const onRightClick = (e) => {
   if (placement.value) {
     props.actions.cancelPlacement()
     return
   }
   const point = toLocal(e)
-  const { camera, viewport, entities } = store.state.game
-  const target = entityAtPoint(entities, screenToWorld(camera, viewport, point))
+  const { camera, viewport, relations } = store.state.game
+  // цель ищем среди видимого: в пустом тумане скрытого врага не нащупать
+  const target = entityAtPoint(store.getters['game/getSeenObjects'], screenToWorld(camera, viewport, point))
   const selected = store.getters['game/getSelected']
-  if (target && selected.some((unit) => canAttack(unit, target))) props.actions.attack({ targetId: target.id, append: e.shiftKey })
-  else props.actions.move({ point, append: e.shiftKey })
+  const { shiftKey: append } = e
+
+  if (target && isResource(target) && selected.some((unit) => canGather(unit, target))) {
+    props.actions.gather({ targetId: target.id, append })
+    return
+  }
+  if (target && selected.some((unit) => canAttack(unit, target, relations))) {
+    props.actions.attack({ targetId: target.id, append })
+    return
+  }
+  props.actions.move({ point, append })
 }
 
 // запоминаем курсор для прокрутки у края; во время стройки двигаем за ним здание-призрак

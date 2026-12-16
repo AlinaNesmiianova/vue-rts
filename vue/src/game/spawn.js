@@ -1,5 +1,5 @@
 // спавн: где рядом со зданием появится новый персонаж
-import { BUILDING_TYPES, UNIT_TYPES } from './entities.js'
+import { BUILDING_TYPES, KINDS, UNIT_TYPES } from './entities.js'
 import { canPlaceUnit, shipyardLayout, toBox } from './placement.js'
 
 // сколько колец клеток вокруг здания проверяем, прежде чем сдаться
@@ -45,4 +45,17 @@ export const findSpawnPoint = (map, entities, building, unitType) => {
     }
   }
   return null
+}
+
+// резервируем места для всей группы перед наймом
+export const findSpawnPoints = (map, entities, building, unitType, count) => {
+  const points = []
+
+  for (let index = 0; index < count; index++) {
+    const point = findSpawnPoint(map, [...entities, ...points], building, unitType)
+    if (!point) return null
+    points.push({ ...point, kind: KINDS.UNIT, type: unitType })
+  }
+
+  return points
 }

@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createBuilding, createUnit, typeOf, UNIT_TYPES } from './entities.js'
-import { addOrders, ORDER_TYPES } from './events.js'
-import { advanceFrame } from './frame.js'
-import { createSquareMap } from './map.js'
-import { canPlaceUnit } from './placement.js'
+import { createBuilding, createUnit, typeOf, UNIT_TYPES } from '../src/game/entities.js'
+import { addOrders, ORDER_TYPES } from '../src/game/events.js'
+import { advanceFrame } from '../src/game/frame.js'
+import { createSquareMap } from '../src/game/map.js'
+import { canPlaceUnit } from '../src/game/placement.js'
 
 const move = (x, y) => ({ type: ORDER_TYPES.MOVE, target: { x, y } })
 // время, за которое быстрый проходит 3 клетки: расстояния в тестах не зависят от его скорости
@@ -144,22 +144,19 @@ test('маршрут сухопутного персонажа огибает о
   assert.equal(frame.entities[0].y, 0)
 })
 
-test('все размеры кораблей выходят из дока и исполняют очередь на воде', () => {
+test('сирена исполняет очередь на воде и не выходит на берег', () => {
   const map = createSquareMap(120)
-  for (const type of ['boat', 'ship', 'largeShip']) {
-    const yard = createBuilding('shipyard', 10, 0, 'group2', 'east')
-    const unit = createUnit(type, 11, 0, 'group2')
-    let queue = addOrders([], 1, [unit.id], move(18, 0))
-    queue = addOrders(queue.events, queue.nextEventId, [unit.id], move(20, 4), true)
-    let frame = { entities: [yard, unit], events: queue.events }
-    for (let i = 0; i < 150 && frame.events.length; i++) {
-      frame = advanceFrame(frame.entities, frame.events, 0.1, map)
-      assert.ok(canPlaceUnit(map, [yard], typeOf(unit), frame.entities[1]), type)
-    }
-    assert.equal(frame.events.length, 0, type)
-    assert.equal(frame.entities[1].x, 20)
-    assert.equal(frame.entities[1].y, 4)
+  const unit = createUnit('swimmer', 12, 0, 'group2')
+  let queue = addOrders([], 1, [unit.id], move(18, 0))
+  queue = addOrders(queue.events, queue.nextEventId, [unit.id], move(20, 4), true)
+  let frame = { entities: [unit], events: queue.events }
+  for (let i = 0; i < 150 && frame.events.length; i++) {
+    frame = advanceFrame(frame.entities, frame.events, 0.1, map)
+    assert.ok(canPlaceUnit(map, [], typeOf(unit), frame.entities[0]))
   }
+  assert.equal(frame.events.length, 0)
+  assert.equal(frame.entities[0].x, 20)
+  assert.equal(frame.entities[0].y, 4)
 })
 
 test('следующая команда использует остаток кадра и на карте с препятствиями', () => {

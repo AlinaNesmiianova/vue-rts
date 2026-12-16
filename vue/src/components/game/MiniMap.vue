@@ -19,6 +19,30 @@
           v-bind="dot.rect"
           :fill="dot.color"
         />
+        <!-- туман войны как на поле, только без размытия: на миникарте клетки и так мелкие -->
+        <template v-if="!revealed">
+          <mask
+            id="mini-map-fog"
+            maskUnits="userSpaceOnUse"
+            v-bind="area"
+          >
+            <rect v-bind="area" fill="#fff" />
+            <path :d="explored" fill="#8a8a8a" />
+            <circle
+              v-for="eye in eyes"
+              :key="eye.id"
+              :cx="eye.x"
+              :cy="eye.y"
+              :r="eye.r"
+              fill="#000"
+            />
+          </mask>
+          <rect
+            v-bind="area"
+            class="mini-map__fog"
+            mask="url(#mini-map-fog)"
+          />
+        </template>
         <polygon :points="frame" class="mini-map__frame" />
       </g>
     </svg>
@@ -51,8 +75,16 @@ const outline = computed(() => toPoints(map.value.outline))
 const water = computed(() => terrainPath(map.value, TERRAIN_TYPES.WATER))
 const forest = computed(() => terrainPath(map.value, TERRAIN_TYPES.FOREST))
 const mountain = computed(() => terrainPath(map.value, TERRAIN_TYPES.MOUNTAIN))
+const revealed = computed(() => store.getters['game/isMapRevealed'])
+const explored = computed(() => store.getters['game/getExploredPath'])
+const eyes = computed(() => store.getters['game/getSightCircles'])
+const area = computed(() => {
+  const { minX, minY, maxX, maxY } = map.value.bounds
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
+})
 
-const dots = computed(() => store.state.game.entities.map((entity) => ({
+// точки только у видимого сквозь туман
+const dots = computed(() => store.getters['game/getSeenObjects'].map((entity) => ({
   id: entity.id,
   rect: rectOf(toBox(entity.x, entity.y, Math.max(typeOf(entity).size, MIN_DOT))),
   color: store.getters['game/getGroup'](entity.groupId)?.color ?? '#999999',
@@ -111,6 +143,10 @@ const onDrag = (e) => {
 
   &__mountain {
     fill: #7b8285;
+  }
+
+  &__fog {
+    fill: #07090b;
   }
 
   &__frame {

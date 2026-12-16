@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createStore } from 'vuex'
-import { useGameEvents } from '../composables/useGameEvents.js'
-import game, { MUTATIONS, PHASES } from '../store/game.js'
-import { createBuilding, createUnit, isUnit, typeOf, UNIT_TYPES, BUILDING_TYPES } from './entities.js'
-import { worldToScreen } from './camera.js'
-import { canPlaceUnit } from './placement.js'
+import { useGameEvents } from '../src/composables/useGameEvents.js'
+import game, { MUTATIONS, PHASES } from '../src/store/game.js'
+import {
+  createBuilding, createUnit, isUnit, typeOf, UNIT_TYPES, BUILDING_TYPES,
+} from '../src/game/entities.js'
+import { worldToScreen } from '../src/game/camera.js'
+import { canPlaceUnit } from '../src/game/placement.js'
 
 const createTestStore = (groupCount = 2) => {
   const state = game.state()
@@ -154,15 +156,17 @@ test('все готовые сценарии автоматически доиг
     for (let i = 0; i < 3000 && state.phase !== PHASES.FINISHED; i++) commit(MUTATIONS.TICK, 0.1)
     assert.equal(state.phase, PHASES.FINISHED, `${groupCount} кланов`)
     assert.ok(state.winnerGroupId)
-    assert.equal(new Set(state.entities.map((entity) => entity.groupId)).size, 1)
-    assert.ok(state.entities.every((entity) => entity.groupId === state.winnerGroupId))
+    // ресурсы ничьи, на победителя не влияют
+    const owned = state.entities.filter((entity) => entity.kind !== 'resource')
+    assert.equal(new Set(owned.map((entity) => entity.groupId)).size, 1)
+    assert.ok(owned.every((entity) => entity.groupId === state.winnerGroupId))
   }
 })
 
 test('здания строятся для выбранной группы, персонажи наследуют группу и здоровье', () => {
   const { state, dispatch } = createTestStore()
   dispatch('setBuildGroup', 'group2')
-  for (const [type, x, y] of [['barracks', -30.5, 0.5], ['shipyard', 10, -5], ['waterBase', 20.5, 0.5]]) {
+  for (const [type, x, y] of [['barracks', -30.5, 0.5], ['waterBase', 20.5, 0.5]]) {
     dispatch('startPlacement', type)
     dispatch('movePlacement', worldToScreen(state.camera, state.viewport, { x, y }))
     dispatch('placeBuilding')
@@ -186,22 +190,6 @@ test('здания строятся для выбранной группы, пе
   }
 })
 
-test('прямое размещение корабля сохраняет группу и не создает здание', () => {
-  const { state, dispatch } = createTestStore()
-  dispatch('setBuildGroup', 'group2')
-  dispatch('startPlacement', 'largeShip')
-  dispatch('movePlacement', worldToScreen(state.camera, state.viewport, { x: 20, y: 0 }))
-  dispatch('placeBuilding', { keep: true })
-  const unit = state.entities.at(-1)
-  assert.ok(isUnit(unit))
-  assert.equal(unit.groupId, 'group2')
-  assert.equal(unit.hp, UNIT_TYPES.largeShip.maxHp)
-  assert.equal(state.placement.type, 'largeShip')
-  dispatch('newGame', 3)
-  assert.equal(state.placement, null)
-  assert.equal(state.buildGroupId, 'group1')
-})
-
 test('выделенная группа исполняет очереди строем без наложения персонажей', () => {
   const { state, commit, dispatch } = createTestStore()
   const units = [createUnit('fast', -8, -2), createUnit('fast', -8, 2)]
@@ -215,12 +203,12 @@ test('выделенная группа исполняет очереди стр
   dispatch('start')
   for (let i = 0; i < 150 && state.events.length; i++) {
     commit(MUTATIONS.TICK, 0.1)
-    state.entities.filter(isUnit).forEach((unit) => {
+    state.entities.filter((unit) => isUnit(unit)).forEach((unit) => {
       assert.ok(canPlaceUnit(state.map, state.entities.filter((other) => other.id !== unit.id), typeOf(unit), unit))
     })
   }
   assert.equal(state.events.length, 0)
-  assert.ok(state.entities.filter(isUnit).every((unit) => unit.x >= 2))
+  assert.ok(state.entities.filter((unit) => isUnit(unit)).every((unit) => unit.x >= 2))
 })
 
 test('после завершения партии стройка и спавн заблокированы', () => {

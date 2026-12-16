@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { advanceBattle } from './combat.js'
-import { BUILDING_TYPES, createBuilding, createUnit, entityAtPoint, UNIT_TYPES } from './entities.js'
+import { advanceBattle } from '../src/game/combat.js'
+import {
+  BUILDING_TYPES, createBuilding, createUnit, entityAtPoint, UNIT_TYPES,
+} from '../src/game/entities.js'
 
 const attack = (attacker, defender) => {
   attacker.attackTargetId = defender.id
@@ -13,9 +15,9 @@ test('сущности получают HP и характеристики из 
   const building = createBuilding('house', 2, 2)
   assert.equal(unit.hp, UNIT_TYPES.slow.maxHp)
   assert.equal(building.hp, BUILDING_TYPES.house.maxHp)
-  assert.ok(UNIT_TYPES.slow.attack > 0)
+  assert.ok(UNIT_TYPES.slow.melee.attack > 0)
   assert.ok(UNIT_TYPES.slow.speed > 0)
-  assert.ok(UNIT_TYPES.slow.attackSpeed > 0)
+  assert.ok(UNIT_TYPES.slow.melee.attackSpeed > 0)
 })
 
 test('атака наносит урон раз в интервал и не наносит непрерывный урон каждый кадр', () => {
@@ -130,8 +132,8 @@ test('обе команды могут одновременно получать
   red.attackTargetId = blue.id
 
   advanceBattle([blue, red], 0.02)
-  assert.equal(blue.hp, UNIT_TYPES.slow.maxHp - UNIT_TYPES.slow.attack)
-  assert.equal(red.hp, UNIT_TYPES.slow.maxHp - UNIT_TYPES.slow.attack)
+  assert.equal(blue.hp, UNIT_TYPES.slow.maxHp - UNIT_TYPES.slow.melee.attack)
+  assert.equal(red.hp, UNIT_TYPES.slow.maxHp - UNIT_TYPES.slow.melee.attack)
 })
 
 
@@ -153,7 +155,7 @@ test('полученный с первого клика приказ немед�
   assert.equal(clicked, red)
   blue.attackTargetId = clicked.id
   advanceBattle([blue, red], 0.02)
-  assert.equal(red.hp, UNIT_TYPES.slow.maxHp - UNIT_TYPES.slow.attack)
+  assert.equal(red.hp, UNIT_TYPES.slow.maxHp - UNIT_TYPES.slow.melee.attack)
 })
 
 test('юнит бьет противника в том же кадре, когда доходит до дистанции атаки', () => {
@@ -161,5 +163,52 @@ test('юнит бьет противника в том же кадре, когд
   const red = createUnit('slow', 1.55, 0, 'group2')
   blue.attackTargetId = red.id
   advanceBattle([blue, red], 0.1)
-  assert.equal(red.hp, UNIT_TYPES.slow.maxHp - UNIT_TYPES.slow.attack)
+  assert.equal(red.hp, UNIT_TYPES.slow.maxHp - UNIT_TYPES.slow.melee.attack)
+})
+
+test('смертный стреляет из ружья издалека: не подходит, урон приходит, когда пуля долетит', () => {
+  const worker = createUnit('worker', 0, 0)
+  const enemy = createUnit('slow', 4, 0, 'group2')
+  let entities = attack(worker, enemy)
+  entities = advanceBattle(entities, 0.02)
+  assert.equal(worker.x, 0)
+  assert.equal(worker.shots.length, 1)
+  assert.equal(enemy.hp, UNIT_TYPES.slow.maxHp)
+  for (let i = 0; i < 10; i++) entities = advanceBattle(entities, 0.02)
+  assert.equal(enemy.hp, UNIT_TYPES.slow.maxHp - UNIT_TYPES.worker.ranged.attack)
+  assert.equal(worker.shots.length, 0)
+})
+
+test('враг вплотную: смертный бьет осиновым колом сразу', () => {
+  const worker = createUnit('worker', 0, 0)
+  const enemy = createUnit('slow', 1.2, 0, 'group2')
+  advanceBattle(attack(worker, enemy), 0.02)
+  assert.equal(worker.shots.length, 0)
+  assert.equal(enemy.hp, UNIT_TYPES.slow.maxHp - UNIT_TYPES.worker.melee.attack)
+})
+
+test('сирена поет издалека, но против сирены подплывает и бьет хвостом', () => {
+  const siren = createUnit('swimmer', 0, 0)
+  const mortal = createUnit('worker', 4, 0, 'group2')
+  advanceBattle(attack(siren, mortal), 0.02)
+  assert.equal(siren.x, 0)
+  assert.equal(siren.shots.length, 1)
+
+  const rival = createUnit('swimmer', 3, 0, 'group2')
+  let entities = attack(siren, rival)
+  for (let i = 0; i < 100; i++) entities = advanceBattle(entities, 0.02)
+  assert.ok(siren.x > 0)
+  assert.equal(siren.shots.length, 0)
+  const damage = UNIT_TYPES.swimmer.maxHp - rival.hp
+  assert.ok(damage > 0)
+  assert.equal(damage % UNIT_TYPES.swimmer.melee.attack, 0) // только удары хвостом
+})
+
+test('цель погибла раньше, чем долетел снаряд: выстрел пропадает', () => {
+  const worker = createUnit('worker', 0, 0)
+  const enemy = createUnit('slow', 4, 0, 'group2')
+  advanceBattle(attack(worker, enemy), 0.02)
+  enemy.hp = 0
+  advanceBattle([worker, enemy], 0.02)
+  assert.equal(worker.shots.length, 0)
 })

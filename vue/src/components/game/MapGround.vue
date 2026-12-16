@@ -98,6 +98,18 @@
 
       <path d="M-0.05 -0.3L0.2 -0.22L0.3 0L0.1 0Z" class="map-ground__rock map-ground__rock--shade" />
     </g>
+    <!-- больница форкса: отсюда вампиры крадут кровь -->
+    <g id="hospital">
+      <rect
+        x="-0.3"
+        y="-0.4"
+        width="0.6"
+        height="0.4"
+        class="map-ground__hospital"
+      />
+      <path d="M-0.34 -0.4L0 -0.55L0.34 -0.4Z" class="map-ground__hospital map-ground__hospital--roof" />
+      <path d="M-0.03 -0.32h0.06v0.05h0.05v0.06h-0.05v0.05h-0.06v-0.05h-0.05v-0.06h0.05Z" class="map-ground__cross" />
+    </g>
     <g id="stump">
       <rect
         x="-0.14"
@@ -174,7 +186,7 @@ const isFreeLand = (p) => terrainAt(props.map, p) === TERRAIN_TYPES.LAND
 const toSpruce = (tree) => ({ ...tree, href: '#spruce' })
 const scenery = computed(() => [
   ...scatterDecor(props.map.bounds, isFreeLand),
-  ...forestAround(props.map.outline).map(toSpruce),
+  ...forestAround(props.map.outline).map((tree) => toSpruce(tree)),
   ...terrainScenery(props.map.terrain, TERRAIN_TYPES.MOUNTAIN, '#peak', { every: 2, minScale: 1.6, spread: 1.4 }),
   ...terrainScenery(props.map.terrain, TERRAIN_TYPES.FOREST, '#spruce'),
 ])
@@ -283,6 +295,21 @@ const grid = computed(() => {
     &--shade {
       fill: #5c6166;
     }
+  }
+
+  &__hospital {
+    fill: #e3e7ea;
+    stroke: rgba(0, 0, 0, 0.4);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+
+    &--roof {
+      fill: #8c959d;
+    }
+  }
+
+  &__cross {
+    fill: #c8302f;
   }
 
   &__cut {
